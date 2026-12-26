@@ -92,130 +92,151 @@ object LocalVideoRenderer {
         }
     }
 
-    // Clean animation-only frames: absolutely no text, captions, logos, labels or watermarks.
+    // Story environments with full-body characters. No captions or scene text are drawn.
     private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?) {
-        val palettes = arrayOf(
-            intArrayOf(0xFF78C7F2.toInt(), 0xFFDAF3FF.toInt()),
-            intArrayOf(0xFFFFC6A5.toInt(), 0xFFFFE8B8.toInt()),
-            intArrayOf(0xFF8ED6B5.toInt(), 0xFFE3F6C8.toInt()),
-            intArrayOf(0xFF9B9DEB.toInt(), 0xFFE8D9FF.toInt()),
-            intArrayOf(0xFFFFB6C8.toInt(), 0xFFFFE0D2.toInt())
-        )
-        val colors = palettes[index % palettes.size]
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, 0f, 0f, HEIGHT.toFloat(), colors[0], colors[1], android.graphics.Shader.TileMode.CLAMP)
+        val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when(index % 5) {
+            0 -> 0xFF8CCFF0.toInt(); 1 -> 0xFFFFC58E.toInt(); 2 -> 0xFF9CC8F0.toInt()
+            3 -> 0xFF8DC9E8.toInt(); else -> 0xFFFFB9A8.toInt()
+        } }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), sky)
+        val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE18A.toInt() }
+        canvas.drawCircle(590f, 145f, 58f, sun)
+        val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FDFF.toInt() }
+        val cx = ((frame * 0.55f) % 900f) - 100f
+        canvas.drawCircle(cx, 245f, 35f, cloud); canvas.drawCircle(cx + 42f, 225f, 44f, cloud)
+        canvas.drawCircle(cx + 82f, 248f, 32f, cloud)
+        val distant = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF79B98A.toInt() }
+        canvas.drawOval(-180f, 570f, 470f, 1030f, distant)
+        canvas.drawOval(280f, 555f, 900f, 1040f, distant)
+        when(index % 5) {
+            0 -> drawVillage(canvas, frame)
+            1 -> drawMarket(canvas, frame)
+            2 -> drawSchool(canvas)
+            3 -> drawField(canvas, frame)
+            else -> drawRoad(canvas)
         }
-        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
-
-        // Sun and drifting clouds create a changing, text-free cartoon environment.
-        val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE28A.toInt() }
-        canvas.drawCircle(590f, 155f, 66f, sun)
-        val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEFFFFFFF.toInt() }
-        val cloudX = ((frame * 1.1f) % 900f) - 100f
-        canvas.drawCircle(cloudX, 270f, 42f, cloud)
-        canvas.drawCircle(cloudX + 48f, 250f, 55f, cloud)
-        canvas.drawCircle(cloudX + 100f, 275f, 39f, cloud)
-        canvas.drawRoundRect(cloudX - 5f, 265f, cloudX + 105f, 310f, 22f, 22f, cloud)
-
-        // Rolling green ground; no text is drawn anywhere in the exported frame.
-        val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5EAD73.toInt() }
-        canvas.drawOval(-130f, 900f, 850f, 1390f, ground)
-        val ground2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF438B60.toInt() }
-        canvas.drawOval(250f, 1030f, 930f, 1450f, ground2)
-
-        val bob = (kotlin.math.sin(frame * 0.18) * 18f).toFloat()
-        val walk = (kotlin.math.sin(frame * 0.12) * 12f).toFloat()
-        drawCharacter(canvas, WIDTH * 0.34f + walk, 545f + bob, 0xFFFFC857.toInt(), frame, index % 2 == 0)
-        drawCharacter(canvas, WIDTH * 0.67f - walk, 545f - bob, 0xFF80D8FF.toInt(), frame + 12, index % 2 != 0)
+        val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF559B61.toInt() }
+        canvas.drawRect(0f, 930f, WIDTH.toFloat(), HEIGHT.toFloat(), ground)
+        val path = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB6A17B.toInt() }
+        canvas.drawOval(-120f, 1010f, 850f, 1370f, path)
+        val bob = (kotlin.math.sin(frame * 0.13) * 5f).toFloat()
+        val step = (kotlin.math.sin(frame * 0.16) * 18f).toFloat()
+        // The active speaker alternates by scene; the listener keeps a neutral mouth.
+        val firstSpeaks = index % 2 == 0
+        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, firstSpeaks, firstSpeaks)
+        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, !firstSpeaks, !firstSpeaks)
         drawChannelLogo(canvas, logoBitmap)
     }
 
-    private fun drawChannelLogo(canvas: Canvas, photo: Bitmap?) {
-        val left = 22f
-        val top = 22f
-        val width = 250f
-        val height = 82f
-        val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC101827.toInt() }
-        canvas.drawRoundRect(left, top, left + width, top + height, 24f, 24f, panel)
-        val cx = left + 42f
-        val cy = top + 41f
-        val circle = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (photo != null && !photo.isRecycled) {
-            val save = canvas.save()
-            val path = android.graphics.Path().apply { addCircle(cx, cy, 30f, android.graphics.Path.Direction.CW) }
-            canvas.clipPath(path)
-            val src = android.graphics.Rect(0, 0, photo.width, photo.height)
-            val dst = android.graphics.RectF(cx - 30f, cy - 30f, cx + 30f, cy + 30f)
-            canvas.drawBitmap(photo, src, dst, circle)
-            canvas.restoreToCount(save)
-        } else {
-            circle.color = 0xFFFFC857.toInt()
-            canvas.drawCircle(cx, cy, 30f, circle)
-            circle.color = 0xFF101827.toInt()
-            circle.textSize = 22f
-            circle.typeface = Typeface.DEFAULT_BOLD
-            canvas.drawText("AS", cx, cy + 8f, circle.apply { textAlign = Paint.Align.CENTER })
-        }
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; textSize = 17f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-        canvas.drawText("ASIF AI VIDEO", left + 82f, top + 36f, label)
-        label.textSize = 12f
-        label.color = 0xFFFFC857.toInt()
-        canvas.drawText("MASTER BD", left + 82f, top + 57f, label)
+    private fun drawVillage(canvas: Canvas, frame: Int) {
+        val wall = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFD99B.toInt() }
+        val roof = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9A5140.toInt() }
+        canvas.drawRect(35f, 500f, 265f, 770f, wall)
+        canvas.drawRect(35f, 500f, 265f, 535f, roof)
+        val roofPath = android.graphics.Path().apply { moveTo(15f,510f); lineTo(150f,405f); lineTo(285f,510f); close() }
+        canvas.drawPath(roofPath, roof)
+        val door = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF75452F.toInt() }
+        canvas.drawRect(125f, 630f, 185f, 770f, door)
+        drawTree(canvas, 600f, 720f, frame)
     }
 
-    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, wave: Boolean) {
+    private fun drawMarket(canvas: Canvas, frame: Int) {
+        val shop = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE0A6.toInt() }
+        canvas.drawRect(30f, 475f, 690f, 790f, shop)
+        val awning = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDA6655.toInt() }
+        canvas.drawRect(25f, 475f, 695f, 545f, awning)
+        val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF1D0.toInt() }
+        for(x in 45..675 step 90) canvas.drawRect(x.toFloat(),475f,x+38f,545f,stripe)
+        val counter = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8A5A3D.toInt() }
+        canvas.drawRect(35f, 735f, 685f, 805f, counter)
+        drawTree(canvas, 620f, 920f, frame)
+    }
+
+    private fun drawSchool(canvas: Canvas) {
+        val wall = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE7A8.toInt() }
+        canvas.drawRect(55f, 440f, 665f, 790f, wall)
+        val roof = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB84D45.toInt() }
+        canvas.drawRect(35f, 420f, 685f, 480f, roof)
+        val window = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF70B9D8.toInt() }
+        for(x in listOf(110f, 270f, 430f, 550f)) canvas.drawRect(x,530f,x+75f,640f,window)
+        val door = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF80543B.toInt() }
+        canvas.drawRect(315f, 635f, 405f, 790f, door)
+    }
+
+    private fun drawField(canvas: Canvas, frame: Int) {
+        val hill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4E9C64.toInt() }
+        canvas.drawOval(-100f, 700f, 450f, 1120f, hill)
+        canvas.drawOval(350f, 680f, 850f, 1120f, hill)
+        for(x in 35..690 step 75) {
+            val sway = kotlin.math.sin(frame * 0.04 + x).toFloat() * 8f
+            val stem = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF347C4B.toInt(); strokeWidth = 5f }
+            canvas.drawLine(x.toFloat(), 930f, x + sway, 850f, stem)
+            val flower = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE17A.toInt() }
+            canvas.drawCircle(x + sway, 842f, 9f, flower)
+        }
+    }
+
+    private fun drawRoad(canvas: Canvas) {
+        val road = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF777D83.toInt() }
+        canvas.drawRect(0f, 800f, WIDTH.toFloat(), 1080f, road)
+        val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; strokeWidth = 8f }
+        for(x in 20..700 step 150) canvas.drawLine(x.toFloat(), 940f, x+75f, 940f, mark)
+        drawTree(canvas, 90f, 780f, 0)
+        drawTree(canvas, 630f, 780f, 20)
+    }
+
+    private fun drawTree(canvas: Canvas, x: Float, y: Float, frame: Int) {
+        val trunk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF795238.toInt() }
+        canvas.drawRoundRect(x-13f,y-130f,x+13f,y+5f,8f,8f,trunk)
+        val leaves = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF347D50.toInt() }
+        val sway = kotlin.math.sin(frame * 0.035).toFloat() * 5f
+        canvas.drawCircle(x+sway,y-165f,62f,leaves)
+        canvas.drawCircle(x-35f+sway,y-132f,42f,leaves)
+        canvas.drawCircle(x+38f+sway,y-132f,43f,leaves)
+    }
+
+    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean, gesturing: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val blink = frame % 83 in 0..4
-        // Head and hair
-        p.color = 0xFFFFD7B5.toInt()
-        canvas.drawCircle(x, y, 66f, p)
+        val blink = frame % 91 in 0..4
+        val skin = 0xFFFFD7B5.toInt()
+        // Soft shadow and complete body silhouette.
+        p.color = 0x55334444
+        canvas.drawOval(x-83f,y+355f,x+83f,y+378f,p)
+        p.color = skin
+        canvas.drawCircle(x,y,57f,p)
         p.color = 0xFF30251F.toInt()
-        canvas.drawArc(x - 67f, y - 68f, x + 67f, y + 28f, 180f, 180f, true, p)
-        // Eyes blink periodically
+        canvas.drawArc(x-58f,y-59f,x+58f,y+30f,180f,180f,true,p)
         p.color = AndroidColor.BLACK
-        if (blink) {
-            p.strokeWidth = 5f
-            p.style = Paint.Style.STROKE
-            canvas.drawLine(x - 31f, y - 10f, x - 14f, y - 10f, p)
-            canvas.drawLine(x + 14f, y - 10f, x + 31f, y - 10f, p)
-            p.style = Paint.Style.FILL
+        if(blink) {
+            p.style=Paint.Style.STROKE; p.strokeWidth=5f
+            canvas.drawLine(x-25f,y-9f,x-13f,y-9f,p); canvas.drawLine(x+13f,y-9f,x+25f,y-9f,p)
+            p.style=Paint.Style.FILL
         } else {
-            canvas.drawCircle(x - 22f, y - 10f, 7f, p)
-            canvas.drawCircle(x + 22f, y - 10f, 7f, p)
+            canvas.drawCircle(x-19f,y-9f,6f,p); canvas.drawCircle(x+19f,y-9f,6f,p)
         }
-        // Talking mouth changes shape on alternate frames
-        p.color = 0xFF8D3434.toInt()
-        if (frame % 12 < 6) canvas.drawOval(x - 10f, y + 17f, x + 10f, y + 37f, p)
-        else {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 5f
-            canvas.drawArc(x - 22f, y + 8f, x + 22f, y + 42f, 10f, 160f, false, p)
-            p.style = Paint.Style.FILL
-        }
-        // Shirt and neck
-        p.color = 0xFFFFD7B5.toInt()
-        canvas.drawRect(x - 15f, y + 55f, x + 15f, y + 95f, p)
-        p.color = shirt
-        canvas.drawRoundRect(x - 62f, y + 78f, x + 62f, y + 225f, 28f, 28f, p)
-        // Arms, one waves during selected scenes
-        p.color = 0xFFFFD7B5.toInt()
-        p.strokeWidth = 18f
-        p.strokeCap = Paint.Cap.ROUND
-        if (wave) {
-            val swing = kotlin.math.sin(frame * 0.22).toFloat() * 18f
-            canvas.drawLine(x - 48f, y + 105f, x - 100f, y + 48f + swing, p)
-            canvas.drawLine(x + 48f, y + 105f, x + 100f, y + 180f, p)
+        p.color=0xFF8D3434.toInt()
+        if(speaking && frame%8<5) canvas.drawOval(x-12f,y+15f,x+12f,y+39f,p)
+        else { p.style=Paint.Style.STROKE; p.strokeWidth=4f; canvas.drawArc(x-19f,y+12f,x+19f,y+39f,8f,164f,false,p); p.style=Paint.Style.FILL }
+        // Neck, torso, arms, legs and shoes.
+        p.color=skin; canvas.drawRect(x-13f,y+48f,x+13f,y+91f,p)
+        p.color=shirt; canvas.drawRoundRect(x-49f,y+78f,x+49f,y+228f,25f,25f,p)
+        p.color=skin; p.strokeWidth=17f; p.strokeCap=Paint.Cap.ROUND
+        val gesture=(kotlin.math.sin(frame*0.20).toFloat()*28f)
+        if(gesturing) {
+            canvas.drawLine(x-38f,y+105f,x-83f,y+55f+gesture,p)
+            canvas.drawLine(x+38f,y+105f,x+83f,y+55f-gesture,p)
         } else {
-            canvas.drawLine(x - 48f, y + 105f, x - 92f, y + 178f, p)
-            canvas.drawLine(x + 48f, y + 105f, x + 92f, y + 178f, p)
+            val swing=kotlin.math.sin(frame*0.15).toFloat()*12f
+            canvas.drawLine(x-38f,y+105f,x-69f,y+178f+swing,p)
+            canvas.drawLine(x+38f,y+105f,x+69f,y+178f-swing,p)
         }
-        // Legs and shoes
-        p.color = 0xFF26364A.toInt()
-        canvas.drawRoundRect(x - 43f, y + 210f, x - 8f, y + 285f, 12f, 12f, p)
-        canvas.drawRoundRect(x + 8f, y + 210f, x + 43f, y + 285f, 12f, 12f, p)
-        p.color = 0xFF202020.toInt()
-        canvas.drawRoundRect(x - 55f, y + 270f, x - 3f, y + 292f, 10f, 10f, p)
-        canvas.drawRoundRect(x + 3f, y + 270f, x + 55f, y + 292f, 10f, 10f, p)
+        p.color=0xFF26364A.toInt()
+        val legSwing=kotlin.math.sin(frame*0.18).toFloat()*18f
+        canvas.drawRoundRect(x-34f,y+215f,x-7f,y+325f+legSwing,12f,12f,p)
+        canvas.drawRoundRect(x+7f,y+215f,x+34f,y+325f-legSwing,12f,12f,p)
+        p.color=0xFF202020.toInt()
+        canvas.drawRoundRect(x-45f,y+310f+legSwing,x-2f,y+335f+legSwing,10f,10f,p)
+        canvas.drawRoundRect(x+2f,y+310f-legSwing,x+45f,y+335f-legSwing,10f,10f,p)
     }
 
     private fun drawWrapped(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, maxWidth: Float, lineHeight: Float) {
