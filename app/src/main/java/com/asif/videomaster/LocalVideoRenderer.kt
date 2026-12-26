@@ -147,6 +147,11 @@ object LocalVideoRenderer {
         canvas.save()
         val bg = Paint().apply { color = AndroidColor.BLACK }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
+        if (WIDTH > HEIGHT) {
+            drawLandscapeScene(canvas, index, heading, line, frame, logoBitmap, captionsEnabled, captionStyle)
+            canvas.restore()
+            return
+        }
         val fitScale = minOf(WIDTH / 720f, HEIGHT / 1280f)
         canvas.scale(fitScale, fitScale)
         canvas.translate((WIDTH / fitScale - 720f) / 2f, (HEIGHT / fitScale - 1280f) / 2f)
@@ -164,12 +169,14 @@ object LocalVideoRenderer {
         val distant = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF79B98A.toInt() }
         canvas.drawOval(-180f, 570f, 470f, 1030f, distant)
         canvas.drawOval(280f, 555f, 900f, 1040f, distant)
-        when(index % 5) {
-            0 -> drawVillage(canvas, frame)
-            1 -> drawMarket(canvas, frame)
-            2 -> drawSchool(canvas)
-            3 -> drawField(canvas, frame)
-            else -> drawRoad(canvas)
+        val sceneText = (heading + " " + line).lowercase()
+        when {
+            listOf("বাজার", "দোকান", "কেনাকাটা", "market").any { sceneText.contains(it) } -> drawMarket(canvas, frame)
+            listOf("স্কুল", "শিক্ষক", "ক্লাস", "ছাত্র").any { sceneText.contains(it) } -> drawSchool(canvas)
+            listOf("মাঠ", "কৃষি", "ধান", "ফসল", "গ্রাম").any { sceneText.contains(it) } -> drawField(canvas, frame)
+            listOf("রাস্তা", "গাড়ি", "বাস", "ভ্রমণ").any { sceneText.contains(it) } -> drawRoad(canvas)
+            listOf("অফিস", "কম্পিউটার", "চাকরি", "মিটিং").any { sceneText.contains(it) } -> drawOffice(canvas)
+            else -> drawVillage(canvas, frame)
         }
         val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF559B61.toInt() }
         canvas.drawRect(0f, 930f, 720f, 1280f, ground)
@@ -227,6 +234,91 @@ object LocalVideoRenderer {
         }
         if (style != "সাদা লেখা") canvas.drawRoundRect(34f, top, 686f, 1195f, 22f, 22f, boxPaint)
         shown.forEachIndexed { i, value -> canvas.drawText(value, 360f, top + 43f + i * lineHeight, textPaint) }
+    }
+
+    private fun drawLandscapeScene(canvas: Canvas, index: Int, heading: String, line: String, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+        val sceneText = (heading + " " + line).lowercase()
+        val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (index % 2 == 0) 0xFF8CCFF0.toInt() else 0xFFFFC58E.toInt() }
+        canvas.drawRect(0f, 0f, 1280f, 720f, sky)
+        canvas.drawCircle(1110f, 105f, 54f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE18A.toInt() })
+        val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FDFF.toInt() }
+        val cloudX = ((frame * 0.8f) % 1500f) - 120f
+        canvas.drawCircle(cloudX, 155f, 32f, cloud); canvas.drawCircle(cloudX + 40f, 135f, 40f, cloud); canvas.drawCircle(cloudX + 80f, 155f, 30f, cloud)
+        val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF559B61.toInt() }
+        canvas.drawRect(0f, 470f, 1280f, 720f, ground)
+        when {
+            listOf("অফিস", "কম্পিউটার", "চাকরি", "মিটিং").any { sceneText.contains(it) } -> {
+                canvas.drawRect(90f, 155f, 1190f, 500f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAF0.toInt() })
+                canvas.drawRect(90f, 155f, 1190f, 205f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF455A78.toInt() })
+                for (x in 150..1050 step 300) {
+                    canvas.drawRect(x.toFloat(), 245f, x + 210f, 390f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF83C8E8.toInt() })
+                    canvas.drawRect(x.toFloat(), 395f, x + 210f, 410f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9A7656.toInt() })
+                }
+            }
+            listOf("বাজার", "দোকান", "কেনাকাটা").any { sceneText.contains(it) } -> {
+                canvas.drawRect(90f, 220f, 1190f, 500f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE0A6.toInt() })
+                canvas.drawRect(70f, 205f, 1210f, 270f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDA6655.toInt() })
+                for (x in 100..1150 step 150) canvas.drawRect(x.toFloat(), 205f, x + 65f, 270f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF1D0.toInt() })
+                canvas.drawRect(110f, 430f, 1170f, 495f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8A5A3D.toInt() })
+            }
+            listOf("স্কুল", "শিক্ষক", "ক্লাস", "ছাত্র").any { sceneText.contains(it) } -> {
+                canvas.drawRect(180f, 170f, 1100f, 500f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE7A8.toInt() })
+                canvas.drawRect(150f, 145f, 1130f, 210f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB84D45.toInt() })
+                for (x in listOf(260f, 470f, 680f, 890f)) canvas.drawRect(x, 260f, x + 115f, 380f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF70B9D8.toInt() })
+            }
+            else -> {
+                canvas.drawOval(-120f, 300f, 600f, 650f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF79B98A.toInt() })
+                canvas.drawOval(520f, 290f, 1400f, 660f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF68A97C.toInt() })
+                drawTree(canvas, 150f, 515f, frame)
+                drawTree(canvas, 1130f, 520f, frame + 20)
+                canvas.drawRect(520f, 270f, 770f, 490f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFD99B.toInt() })
+                val roof = android.graphics.Path().apply { moveTo(490f, 280f); lineTo(645f, 165f); lineTo(800f, 280f); close() }
+                canvas.drawPath(roof, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9A5140.toInt() })
+            }
+        }
+        val bob = kotlin.math.sin(frame * 0.13f) * 4f
+        val step = kotlin.math.sin(frame * 0.16f) * 12f
+        val speaker = if (line.startsWith("করিম:")) 1 else 0
+        val speakingFrames = (kotlin.math.ceil(line.substringAfter(":", line).trim().length / 7.5f).toInt().coerceAtLeast(2) * FPS)
+        val talking = frame < speakingFrames
+        canvas.save()
+        canvas.scale(0.78f, 0.78f, 420f + step, 160f + bob)
+        drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking, speaker == 0 && talking)
+        canvas.restore()
+        canvas.save()
+        canvas.scale(0.78f, 0.78f, 850f - step, 160f - bob)
+        drawCharacter(canvas, 850f - step, 160f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && talking, speaker == 1 && talking)
+        canvas.restore()
+        drawChannelLogo(canvas, logoBitmap)
+        if (captionsEnabled) {
+            val text = line.substringAfter(":", line).trim()
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (captionStyle == "হলুদ বক্স") 0xFF241A0A.toInt() else AndroidColor.WHITE; textSize = 30f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD; setShadowLayer(2f, 1f, 2f, AndroidColor.BLACK) }
+            val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when(captionStyle) { "হলুদ বক্স" -> 0xFFFFD45C.toInt(); "সাদা লেখা" -> 0x00000000; else -> 0xCC090909.toInt() } }
+            if (captionStyle != "সাদা লেখা") canvas.drawRoundRect(90f, 610f, 1190f, 690f, 18f, 18f, box)
+            val words = text.split(Regex("\\s+"))
+            var current = ""
+            var row = 0
+            for (word in words) {
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (p.measureText(candidate) > 1040f && current.isNotEmpty()) {
+                    canvas.drawText(current, 640f, 645f + row * 34f, p); row++; current = word
+                } else current = candidate
+                if (row >= 1) break
+            }
+            if (current.isNotEmpty()) canvas.drawText(current, 640f, 645f + row * 34f, p)
+        }
+    }
+
+    private fun drawOffice(canvas: Canvas, frame: Int) {
+        val wall = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDDE5EF.toInt() }
+        canvas.drawRect(35f, 430f, 685f, 790f, wall)
+        val window = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF75BDE0.toInt() }
+        canvas.drawRect(75f, 490f, 285f, 680f, window)
+        val desk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF805A43.toInt() }
+        canvas.drawRect(340f, 690f, 670f, 745f, desk)
+        canvas.drawRect(390f, 600f, 540f, 690f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF354B66.toInt() })
+        canvas.drawRect(402f, 612f, 528f, 675f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8CCFF0.toInt() })
+        drawTree(canvas, 610f, 900f, frame)
     }
 
     private fun drawVillage(canvas: Canvas, frame: Int) {
