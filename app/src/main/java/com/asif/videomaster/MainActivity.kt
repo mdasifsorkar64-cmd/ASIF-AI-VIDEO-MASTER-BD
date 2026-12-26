@@ -1,5 +1,6 @@
 package com.asif.videomaster
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -7,96 +8,206 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF101426)
+private val Navy = Color(0xFF0B1020)
 private val Gold = Color(0xFFFFC857)
-private val Panel = Color(0xFF202944)
+private val CardNavy = Color(0xFF171F36)
+private val Muted = Color(0xFFADB8D0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Ink, surface = Panel)) { VideoMasterHome() } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) { VideoMasterApp { text ->
+            val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+            startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
+        } } }
     }
 }
 
 @Composable
-private fun VideoMasterHome() {
+private fun VideoMasterApp(onShare: (String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
-    var style by remember { mutableStateOf("3D সুন্দর কার্টুন") }
-    var duration by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
-    var status by remember { mutableStateOf("তোমার আইডিয়া লিখে ভিডিও তৈরির পরিকল্পনা শুরু করো।") }
-    val styles = listOf("3D সুন্দর কার্টুন", "2D রঙিন কার্টুন", "Anime-inspired")
-    val durations = listOf("৩০–৬০ সেকেন্ড", "৬০–৯০ সেকেন্ড", "৩ মিনিট")
-    Column(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF18213C), Ink))).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Gold, modifier = Modifier.size(54.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Movie, null, tint = Ink, modifier = Modifier.size(30.dp)) }
+    var style by remember { mutableStateOf("3D কার্টুন") }
+    var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
+    var mood by remember { mutableStateOf("মজার") }
+    var language by remember { mutableStateOf("বাংলা") }
+    var voice by remember { mutableStateOf("পুরুষ কণ্ঠ") }
+    var tab by remember { mutableStateOf("তৈরি") }
+    var result by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("তোমার আইডিয়া লিখে শুরু করো।") }
+    val clipboard = LocalClipboardManager.current
+
+    val sample = "গ্রামের বাজারে দুই বন্ধুর হাস্যকর ভুল বোঝাবুঝি"
+    val fullPlan = if (result.isBlank()) "" else result
+
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B2A4A), Navy))).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(color = Gold, shape = RoundedCornerShape(17.dp), modifier = Modifier.size(54.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.MovieFilter, null, tint = Navy, modifier = Modifier.size(31.dp)) }
             }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("ASIF AI", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text("VIDEO MASTER BD", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f)) {
+                Text("ASIF AI", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                Text("VIDEO MASTER BD", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            Surface(color = Color(0xFF243653), shape = CircleShape) { Text("BETA", color = Gold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("তোমার গল্প, তোমার কার্টুন!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("একটি আইডিয়া দাও—ভিডিওর পরিকল্পনা সাজাতে সাহায্য করবে।", color = Muted, fontSize = 13.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("তৈরি", "আমার প্ল্যান", "সেটিংস").forEach { item ->
+                FilterChip(selected = tab == item, onClick = { tab = item }, label = { Text(item) }, leadingIcon = if (tab == item) ({ Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }) else null)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("তোমার আইডিয়া, AI-এর জাদু!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("বাংলা গল্প থেকে আকর্ষণীয় কার্টুন Shorts তৈরির জায়গা।", color = Color.LightGray)
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("১. কী ধরনের ভিডিও বানাতে চাও?", color = Gold, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 4,
-                    placeholder = { Text("যেমন: গ্রামের দুই বন্ধুর মজার ঘটনা...") }, label = { Text("ভিডিওর আইডিয়া") })
-                Text("২. কার্টুনের ধরন", color = Gold, fontWeight = FontWeight.Bold)
-                ChoiceRow(styles, style) { style = it }
-                Text("৩. ভিডিওর দৈর্ঘ্য", color = Gold, fontWeight = FontWeight.Bold)
-                ChoiceRow(durations, duration) { duration = it }
+        when (tab) {
+            "তৈরি" -> {
+                SectionCard("১ · ভিডিওর আইডিয়া", "কী ঘটবে? এক লাইনে লিখলেই হবে।") {
+                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("যেমন: গ্রামের দুই বন্ধুর মজার ঘটনা...") }, label = { Text("তোমার গল্পের বিষয়") })
+                    TextButton(onClick = { prompt = sample }) { Icon(Icons.Default.Lightbulb, null); Spacer(Modifier.width(5.dp)); Text("উদাহরণ ব্যবহার করো") }
+                }
+                SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
+                    ChoiceGroup("কার্টুন স্টাইল", listOf("3D কার্টুন", "2D কার্টুন", "Anime"), style) { style = it }
+                    ChoiceGroup("ভিডিওর মুড", listOf("মজার", "শিক্ষামূলক", "অ্যাডভেঞ্চার", "পারিবারিক"), mood) { mood = it }
+                    ChoiceGroup("দৈর্ঘ্য", listOf("৩০–৬০ সেকেন্ড", "৬০–৯০ সেকেন্ড", "২–৩ মিনিট"), length) { length = it }
+                }
+                SectionCard("৩ · ভাষা ও ভয়েস", "ভয়েস জেনারেশন সংযোগ হলে এই পছন্দ ব্যবহার হবে।") {
+                    ChoiceGroup("ভাষা", listOf("বাংলা", "বাংলা + English"), language) { language = it }
+                    ChoiceGroup("কণ্ঠের ধরন", listOf("পুরুষ কণ্ঠ", "নারী কণ্ঠ", "শিশুতোষ কণ্ঠ"), voice) { voice = it }
+                }
                 Button(onClick = {
-                    status = if (prompt.isBlank()) "আগে ভিডিওর আইডিয়া লিখো।" else
-                        "তোমার আইডিয়া প্রস্তুত! AI গল্প, চরিত্র, বাংলা ভয়েস ও দৃশ্য তৈরির সার্ভিস যুক্ত হলে পূর্ণ ভিডিও তৈরি হবে।"
-                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.AutoAwesome, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("AI দিয়ে ভিডিওর পরিকল্পনা তৈরি করো", fontWeight = FontWeight.Bold)
+                    result = makePlan(prompt, style, mood, length, language, voice)
+                    notice = if (prompt.isBlank()) "একটি নমুনা পরিকল্পনা তৈরি হয়েছে। নিজের আইডিয়া লিখে আবার তৈরি করতে পারো।" else "ভিডিওর প্রাথমিক পরিকল্পনা তৈরি হয়েছে।"
+                    tab = "আমার প্ল্যান"
+                }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(9.dp)); Text("আমার ভিডিওর প্ল্যান তৈরি করো", fontWeight = FontWeight.Bold)
+                }
+            }
+            "আমার প্ল্যান" -> {
+                SectionCard("তোমার ভিডিওর স্টোরিবোর্ড", "পরিকল্পনা কপি বা শেয়ার করতে পারো।") {
+                    if (fullPlan.isBlank()) {
+                        Text("এখনো কোনো পরিকল্পনা তৈরি হয়নি।", color = Muted)
+                        Button(onClick = { tab = "তৈরি" }) { Text("ভিডিও তৈরি শুরু") }
+                    } else {
+                        Text(fullPlan, color = Color.White, fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(fullPlan)); notice = "প্ল্যান কপি হয়েছে।" }) { Icon(Icons.Default.ContentCopy, null); Text("কপি") }
+                            Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
+                        }
+                    }
+                }
+                SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
+                    Text("বাস্তব AI ভিডিও, চরিত্রের ছবি, বাংলা ভয়েস, lip-sync ও MP4 export চালু করতে নিরাপদ AI সার্ভার এবং অনুমোদিত provider API সংযোগ প্রয়োজন।", color = Muted)
+                    Text("প্রকাশের আগে ভিডিও preview ও তোমার অনুমতি বাধ্যতামূলক থাকবে।", color = Gold, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            else -> {
+                SectionCard("অ্যাপ সেটিংস", "প্রাথমিক সংস্করণ") {
+                    SettingLine("ভিডিও ফরম্যাট", "9:16 YouTube Shorts")
+                    SettingLine("রেজোলিউশন লক্ষ্য", "1080p (provider সমর্থন সাপেক্ষে)")
+                    SettingLine("ব্র্যান্ডিং", "ASIF AI VIDEO MASTER BD")
+                    SettingLine("ডেটা নিরাপত্তা", "API key অ্যাপের ভিতরে রাখা হবে না")
+                    SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
+                }
+                SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
+                    Text("AI ভিডিও জেনারেশন সার্ভিসে দৈনিক/মাসিক ক্রেডিট বা খরচ থাকতে পারে। এই প্রাথমিক APK একা বাস্তব AI ভিডিও তৈরি করে না।", color = Muted)
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF293451)), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.PlayArrow, null, tint = Gold)
-                    Text("তৈরির অবস্থা", color = Gold, fontWeight = FontWeight.Bold)
-                }
-                Text(status, color = Color.White)
+        Surface(color = Color(0xFF263653), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, null, tint = Gold)
+                Spacer(Modifier.width(9.dp))
+                Text(notice, color = Color.White, fontSize = 12.sp)
             }
         }
-        Text("পরবর্তী ধাপ: AI ভিডিও, বাংলা ভয়েস, অ্যানিমেশন, সাবটাইটেল ও MP4 export সংযোগ।", color = Color.LightGray, fontSize = 12.sp)
-        Text("প্রথমে Preview • তারপর তোমার অনুমতিতে প্রকাশ", color = Gold, fontWeight = FontWeight.SemiBold)
+        Text("Made for creators in Bangladesh · Preview before publish", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
 @Composable
-private fun ChoiceRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { option ->
-            FilterChip(selected = selected == option, onClick = { onSelect(option) }, label = { Text(option) })
+private fun SectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = CardNavy), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+            content()
         }
     }
+}
+
+@Composable
+private fun ChoiceGroup(title: String, options: List<String>, selected: String, onPick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { option ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selected == option, onClick = { onPick(option) })
+                    Text(option, color = if (selected == option) Gold else Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun makePlan(prompt: String, style: String, mood: String, length: String, language: String, voice: String): String {
+    val idea = prompt.ifBlank { "একটি মজার বাংলাদেশি গ্রামের গল্প" }
+    return """ASIF AI VIDEO MASTER BD · VIDEO PLAN
+
+গল্পের বিষয়: $idea
+স্টাইল: $style
+মুড: $mood
+দৈর্ঘ্য: $length
+ভাষা: $language
+ভয়েস: $voice
+ফরম্যাট: Vertical 9:16 · YouTube Shorts
+
+দৃশ্য ১ — আকর্ষণীয় শুরু (প্রথম ৩–৫ সেকেন্ড)
+দর্শকের কৌতূহল তৈরি করার মতো একটি মজার/চমকপ্রদ মুহূর্ত।
+
+দৃশ্য ২ — চরিত্র পরিচয়
+বাংলাদেশি পরিবেশে প্রধান চরিত্রদের পরিচয়; একই পোশাক, রং ও চেহারা বজায় থাকবে।
+
+দৃশ্য ৩ — মূল ঘটনা
+গল্পের বিষয় অনুযায়ী সহজ, পরিষ্কার ও ধারাবাহিক অ্যাকশন; স্বাভাবিক মুখভঙ্গি ও অঙ্গভঙ্গি।
+
+দৃশ্য ৪ — মজার মোড়
+একটি অপ্রত্যাশিত কিন্তু পরিবারবান্ধব ঘটনা।
+
+দৃশ্য ৫ — শেষ ও CTA
+সুন্দর সমাপ্তি; দর্শককে মন্তব্য/সাবস্ক্রাইব করতে আমন্ত্রণ।
+
+মান যাচাই:
+✓ চরিত্রের চেহারা ও পোশাক একই রাখা
+✓ পরিষ্কার বাংলা সংলাপ ও সাবটাইটেল
+✓ দৃশ্যের ধারাবাহিকতা ও স্বাভাবিক অ্যানিমেশন
+✓ কপিরাইট-নিরাপদ সঙ্গীত/সাউন্ড
+✓ প্রকাশের আগে সম্পূর্ণ Preview
+
+নোট: এটি স্টোরিবোর্ড; AI ভিডিও/ভয়েস জেনারেশন চালু করতে provider সংযোগ প্রয়োজন।
+""".trimIndent()
 }
