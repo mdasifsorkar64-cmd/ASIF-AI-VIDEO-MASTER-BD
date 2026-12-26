@@ -21,7 +21,6 @@ object LocalVideoRenderer {
     private var WIDTH = 720
     private var HEIGHT = 1280
     private const val FPS = 24
-    private const val SCENE_SECONDS = 10
     private const val MIME = "video/avc"
 
     fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", progress: (Int) -> Unit) {
@@ -66,7 +65,7 @@ object LocalVideoRenderer {
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-            val sceneFrames = scenes.map { scene -> ((scene.second.substringAfter(":", scene.second).length / 7.5f).toInt().coerceIn(4, 14) * FPS) }
+            val sceneFrames = scenes.map { scene -> (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 7.5f).toInt().coerceAtLeast(4) * FPS) }
             val totalFrames = sceneFrames.sum().coerceAtLeast(FPS * 4)
             val storyTitle = plan.lineSequence().firstOrNull { it.startsWith("গল্পের বিষয়:") }
                 ?.substringAfter(":")?.trim().orEmpty().ifBlank { "একটি মজার বাংলা কার্টুন গল্প" }
@@ -139,7 +138,7 @@ object LocalVideoRenderer {
             else -> index % 2
         }
         val words = line.substringAfter(":", line).trim()
-        val speakingFrames = (words.length * 0.10f * FPS).toInt().coerceIn(FPS * 2, SCENE_SECONDS * FPS)
+        val speakingFrames = (kotlin.math.ceil(words.length / 7.5f).toInt().coerceAtLeast(2) * FPS)
         val isSpeaking = frame < speakingFrames
         drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
