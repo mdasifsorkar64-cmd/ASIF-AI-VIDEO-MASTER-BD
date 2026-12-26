@@ -130,7 +130,7 @@ object LocalVideoRenderer {
             else -> index % 2
         }
         val words = line.substringAfter(":", line).trim()
-        val speakingFrames = (words.length * 4.2f * FPS).toInt().coerceIn(FPS * 2, SCENE_SECONDS * FPS)
+        val speakingFrames = (words.length * 0.10f * FPS).toInt().coerceIn(FPS * 2, SCENE_SECONDS * FPS)
         val isSpeaking = frame < speakingFrames
         drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
