@@ -22,9 +22,9 @@ object VoiceVideoMuxer {
     private fun readWav(file: File): Wav {
         RandomAccessFile(file, "r").use { raf ->
             require(raf.length() > 44) { "বাংলা ভয়েস ফাইল খালি এসেছে" }
-            require(raf.readUTF8(4) == "RIFF", "WAV ফরম্যাট পাওয়া যায়নি")
+            check(raf.readUTF8(4) == "RIFF") { "WAV ফরম্যাট পাওয়া যায়নি" }
             raf.skipBytes(4)
-            require(raf.readUTF8(4) == "WAVE", "WAV ফরম্যাট সঠিক নয়")
+            check(raf.readUTF8(4) == "WAVE") { "WAV ফরম্যাট সঠিক নয়" }
             var rate = 0
             var channels = 0
             var bits = 0
