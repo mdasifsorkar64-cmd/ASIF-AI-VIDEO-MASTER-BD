@@ -59,7 +59,7 @@ object LocalVideoRenderer {
                     .firstOrNull { it.isNotBlank() && !it.startsWith("মান যাচাই") && !it.startsWith("ভিডিওর ভয়েস") && !it.startsWith("✓") }
                 if (dialogue == null) null else heading to dialogue
             }
-            val scenes = if (parsedScenes.isNotEmpty()) parsedScenes else fallbackScenes
+            val scenes = parsedScenes
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = AndroidColor.WHITE
                 textAlign = Paint.Align.CENTER
@@ -187,18 +187,18 @@ object LocalVideoRenderer {
         canvas.drawRect(0f, 930f, 720f, 1280f, ground)
         val path = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB6A17B.toInt() }
         canvas.drawOval(-120f, 1010f, 850f, 1370f, path)
-        val bob = (kotlin.math.sin(frame * 0.13) * 5f).toFloat()
-        val step = (kotlin.math.sin(frame * 0.16) * 18f).toFloat()
+        val bob = 0f
+        val step = 0f
         // Each storyboard scene names its speaker. Only that character animates speech and gestures.
         val speaker = when {
             line.startsWith("রহিম:") -> 0
             line.startsWith("করিম:") -> 1
-            else -> index % 2
+            else -> -1
         }
         val words = line.substringAfter(":", line).trim()
         val isSpeaking = frame < sceneFrameCount
-        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking && voiceLevel > 0.045f, speaker == 0 && isSpeaking)
-        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking && voiceLevel > 0.045f, speaker == 1 && isSpeaking)
+        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking && voiceLevel > 0.045f, speaker == 0 && isSpeaking, speaker == 0)
+        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking && voiceLevel > 0.045f, speaker == 1 && isSpeaking, speaker == 1)
         drawChannelLogo(canvas, logoBitmap)
         if (captionsEnabled) drawDialogueCaption(canvas, line, captionStyle)
         canvas.restore()
@@ -280,17 +280,17 @@ object LocalVideoRenderer {
                 canvas.drawPath(roof, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9A5140.toInt() })
             }
         }
-        val bob = kotlin.math.sin(frame * 0.13f) * 4f
-        val step = kotlin.math.sin(frame * 0.16f) * 12f
-        val speaker = if (line.startsWith("করিম:")) 1 else 0
+        val bob = 0f
+        val step = 0f
+        val speaker = when { line.startsWith("রহিম:") -> 0; line.startsWith("করিম:") -> 1; else -> -1 }
         val talking = frame < sceneFrameCount
         canvas.save()
         canvas.scale(0.78f, 0.78f, 420f + step, 160f + bob)
-        drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking && voiceLevel > 0.045f, speaker == 0 && talking)
+        drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking && voiceLevel > 0.045f, speaker == 0 && talking, speaker == 0)
         canvas.restore()
         canvas.save()
         canvas.scale(0.78f, 0.78f, 850f - step, 160f - bob)
-        drawCharacter(canvas, 850f - step, 160f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && talking && voiceLevel > 0.045f, speaker == 1 && talking)
+        drawCharacter(canvas, 850f - step, 160f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && talking && voiceLevel > 0.045f, speaker == 1 && talking, speaker == 1)
         canvas.restore()
         drawChannelLogo(canvas, logoBitmap)
         if (captionsEnabled) {
@@ -391,7 +391,7 @@ object LocalVideoRenderer {
         canvas.drawCircle(x+38f+sway,y-132f,43f,leaves)
     }
 
-    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean, gesturing: Boolean) {
+    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean, gesturing: Boolean, active: Boolean = true) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val blink = frame % 91 in 0..4
         val skin = 0xFFFFD7B5.toInt()
