@@ -94,10 +94,8 @@ class MainActivity : ComponentActivity() {
                 LocalVideoRenderer.render(plan, silentVideo, logoBitmap, captions, captionStyle, aspectRatio) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
-                val narration = extractVoiceScript(plan)
-                val cta = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
                 if (!ttsReady || !banglaAvailable) throw IllegalStateException("ফোনে বাংলা Text-to-Speech ভয়েস ইনস্টল করুন: Settings → Text-to-Speech output → বাংলা।")
-                synthesizeCta(voiceWav, "$narration $cta")
+                synthesizeCharacterVoices(plan, voiceWav)
                 VoiceVideoMuxer.merge(silentVideo, voiceWav, voicedVideo)
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, "ASIF_AI_Cartoon_" + System.currentTimeMillis() + ".mp4")
@@ -152,11 +150,39 @@ class MainActivity : ComponentActivity() {
             .ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
     }
 
-    private fun synthesizeCta(output: File, text: String) {
+    private fun synthesizeCharacterVoices(plan: String, output: File) {
         val engine = banglaTts ?: throw IllegalStateException("বাংলা ভয়েস ইঞ্জিন পাওয়া যায়নি")
+        val dialogueLines = plan.lineSequence().map { it.trim() }
+            .filter { it.startsWith("রহিম:") || it.startsWith("করিম:") }
+            .map { line ->
+                val rahim = line.startsWith("রহিম:")
+                Triple(if (rahim) "রহিম" else "করিম", line.substringAfter(":").trim(), if (rahim) 1.16f else 0.86f)
+            }.filter { it.second.isNotBlank() }.toList()
+        val speech = if (dialogueLines.isNotEmpty()) dialogueLines else
+            listOf(Triple("বর্ণনাকারী", extractVoiceScript(plan), 1.0f))
+        val all = speech + listOf(Triple("চ্যানেল বার্তা",
+            "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন.", 1.0f))
+        val segments = mutableListOf<File>()
+        try {
+            all.forEachIndexed { index, item ->
+                val segment = File(cacheDir, "asif_voice_segment_$index.wav")
+                segments.add(segment)
+                engine.setPitch(item.third)
+                engine.setSpeechRate(if (item.first == "রহিম") 0.96f else if (item.first == "করিম") 1.04f else 1.0f)
+                synthesizeSegment(engine, segment, item.second)
+            }
+            VoiceVideoMuxer.concatenateWavs(segments, output)
+        } finally {
+            engine.setPitch(1.0f)
+            engine.setSpeechRate(1.0f)
+            segments.forEach { it.delete() }
+        }
+    }
+
+    private fun synthesizeSegment(engine: TextToSpeech, output: File, text: String) {
         val latch = CountDownLatch(1)
         var error: String? = null
-        val utteranceId = "asif_cta_" + System.currentTimeMillis()
+        val utteranceId = "asif_segment_" + System.currentTimeMillis() + "_" + output.name
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) { if (id == utteranceId) latch.countDown() }
