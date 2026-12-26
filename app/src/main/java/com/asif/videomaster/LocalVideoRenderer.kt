@@ -53,8 +53,10 @@ object LocalVideoRenderer {
             val planLines = plan.lineSequence().map { it.trim() }.toList()
             val parsedScenes = planLines.indices.filter { planLines[it].startsWith("দৃশ্য") }.mapNotNull { i ->
                 val heading = planLines[i].substringAfter("—", planLines[i]).trim()
-                val narration = planLines.drop(i + 1).firstOrNull { it.isNotBlank() && !it.startsWith("দৃশ্য") && !it.startsWith("মান যাচাই") }
-                if (narration == null) null else heading to narration
+                val nextScene = (i + 1 until planLines.size).firstOrNull { planLines[it].startsWith("দৃশ্য") } ?: planLines.size
+                val dialogue = (i + 1 until nextScene).map { planLines[it] }
+                    .firstOrNull { it.isNotBlank() && !it.startsWith("মান যাচাই") && !it.startsWith("ভিডিওর ভয়েস") && !it.startsWith("✓") }
+                if (dialogue == null) null else heading to dialogue
             }
             val scenes = if (parsedScenes.size >= 5) parsedScenes.take(5) else fallbackScenes
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -121,10 +123,17 @@ object LocalVideoRenderer {
         canvas.drawOval(-120f, 1010f, 850f, 1370f, path)
         val bob = (kotlin.math.sin(frame * 0.13) * 5f).toFloat()
         val step = (kotlin.math.sin(frame * 0.16) * 18f).toFloat()
-        // The active speaker alternates by scene; the listener keeps a neutral mouth.
-        val firstSpeaks = index % 2 == 0
-        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, firstSpeaks, firstSpeaks)
-        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, !firstSpeaks, !firstSpeaks)
+        // Each storyboard scene names its speaker. Only that character animates speech and gestures.
+        val speaker = when {
+            line.startsWith("রহিম:") -> 0
+            line.startsWith("করিম:") -> 1
+            else -> index % 2
+        }
+        val words = line.substringAfter(":", line).trim()
+        val speakingFrames = (words.length * 4.2f * FPS).toInt().coerceIn(FPS * 2, SCENE_SECONDS * FPS)
+        val isSpeaking = frame < speakingFrames
+        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
+        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
         drawChannelLogo(canvas, logoBitmap)
     }
 
