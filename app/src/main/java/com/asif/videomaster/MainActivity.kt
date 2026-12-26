@@ -356,7 +356,7 @@ private fun SettingLine(label: String, value: String) {
 
 private fun makePlan(prompt: String, style: String, mood: String, length: String, language: String, voice: String): String {
     val story = prompt.trim().ifBlank { "বাংলাদেশের এক গ্রামে দুই বন্ধুর একটি মজার ঘটনা ঘটল। তারা প্রথমে ভুল বুঝলেও শেষে একসঙ্গে সমস্যার সমাধান করল।" }
-    val rawParts = story.split(Regex("(?<=[।!?])\\\\s+|\\\\n+"))
+    val rawParts = story.split(Regex("(?<=[।!?])\\s+|\\n+"))
         .map { it.trim() }.filter { it.isNotBlank() }
     val sentences = mutableListOf<String>()
     rawParts.forEach { part ->
