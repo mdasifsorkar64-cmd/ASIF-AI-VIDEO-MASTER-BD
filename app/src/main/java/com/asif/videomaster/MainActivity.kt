@@ -163,8 +163,8 @@ class MainActivity : ComponentActivity() {
                 val rahim = line.startsWith("রহিম:")
                 Triple(if (rahim) "রহিম" else "করিম", line.substringAfter(":").trim(), if (rahim) 1.16f else 0.86f)
             }.filter { it.second.isNotBlank() }.toList()
-        val speech = if (dialogueLines.isNotEmpty()) dialogueLines else
-            listOf(Triple("বর্ণনাকারী", extractVoiceScript(plan), 1.0f))
+        // No narrator: only explicitly tagged character dialogue is spoken.
+        val speech = dialogueLines
         val all = speech + listOf(Triple("চ্যানেল বার্তা",
             "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন.", 1.0f))
         val segments = mutableListOf<File>()
@@ -281,7 +281,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
         when (tab) {
             "তৈরি" -> {
                 SectionCard("১ · ভিডিওর আইডিয়া", "সম্পূর্ণ গল্প লিখো বা পেস্ট করো। সব বাক্য দৃশ্য অনুযায়ী সাজানো হবে।") {
-                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("শুরু থেকে শেষ পর্যন্ত পুরো গল্প লিখো বা পেস্ট করো...") }, label = { Text("তোমার গল্পের বিষয়") })
+                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("গল্প লিখো। সংলাপ এভাবে দাও: রহিম: ...\nকরিম: ...") }, label = { Text("তোমার গল্পের বিষয়") })
+                    Text("শুধু রহিম:/করিম: দিয়ে শুরু হওয়া সংলাপ বলা হবে; গল্পের বর্ণনা ভয়েসে পড়া হবে না।", color = Gold, fontSize = 12.sp)
                     TextButton(onClick = { prompt = sample }) { Icon(Icons.Default.Lightbulb, null); Spacer(Modifier.width(5.dp)); Text("উদাহরণ ব্যবহার করো") }
                 }
                 SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
@@ -407,53 +408,44 @@ private fun SettingLine(label: String, value: String) {
 }
 
 private fun makePlan(prompt: String, style: String, mood: String, length: String, language: String, voice: String): String {
-    val story = prompt.trim().ifBlank { "বাংলাদেশের এক গ্রামে দুই বন্ধুর একটি মজার ঘটনা ঘটল। তারা প্রথমে ভুল বুঝলেও শেষে একসঙ্গে সমস্যার সমাধান করল।" }
-    val rawParts = story.split(Regex("(?<=[।!?])\\s+|\\n+"))
-        .map { it.trim() }.filter { it.isNotBlank() }
-    val sentences = mutableListOf<String>()
-    rawParts.forEach { part ->
-        var remaining = part
-        while (remaining.length > 55) {
-            val cut = remaining.lastIndexOf(' ', 55).let { if (it < 25) 55 else it }
-            sentences.add(remaining.substring(0, cut).trim())
-            remaining = remaining.substring(cut).trim()
+    val story = prompt.trim().ifBlank { "রহিম: আজ বাজারে গিয়ে কী কিনব বুঝতে পারছি না!\nকরিম: আগে মানিব্যাগটা দেখো, টাকা আছে তো?" }
+    val dialogues = mutableListOf<Pair<String, String>>()
+    val explicit = Regex("^(রহিম|করিম)\\s*[:：]\\s*(.+)$")
+    story.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+        val tagged = explicit.find(line)
+        if (tagged != null) dialogues.add(tagged.groupValues[1] to tagged.groupValues[2].trim())
+        else {
+            val quoted = Regex("(রহিম|করিম)\\s*(?:বলল|বলে উঠল|জিজ্ঞেস করল|চিৎকার করল|উত্তর দিল)[^“\\\"]*[“\\\"]([^”\\\"]+)[”\\\"]")
+            quoted.findAll(line).forEach { dialogues.add(it.groupValues[1] to it.groupValues[2].trim()) }
         }
-        if (remaining.isNotBlank()) sentences.add(remaining)
     }
-    val speakers = listOf("রহিম", "করিম")
-    val headings = listOf("গল্পের শুরু", "ঘটনার অগ্রগতি", "নতুন দৃশ্য", "গল্পের মোড়", "সমাধান")
-    val sceneBlocks = sentences.mapIndexed { index, sentence ->
-        val speaker = speakers[index % speakers.size]
-        "দৃশ্য ${index + 1} — ${headings[index % headings.size]}" + System.lineSeparator() + "$speaker: $sentence"
-    }
-    val sceneText = sceneBlocks.joinToString(System.lineSeparator() + System.lineSeparator())
-    val voiceText = sentences.mapIndexed { index, sentence -> "${speakers[index % speakers.size]}: $sentence" }.joinToString(System.lineSeparator())
+    val sceneText = dialogues.mapIndexed { i, d -> "দৃশ্য ${i + 1} — সংলাপ ${i + 1}" + System.lineSeparator() + "${d.first}: ${d.second}" }
+        .joinToString(System.lineSeparator() + System.lineSeparator())
+        .ifBlank { "কোনো সংলাপ পাওয়া যায়নি। প্রতিটি কথা আলাদা লাইনে লিখুন: রহিম: সংলাপ / করিম: সংলাপ।" }
+    val voiceText = dialogues.joinToString(System.lineSeparator()) { "${it.first}: ${it.second}" }
     return """ASIF AI VIDEO MASTER BD · VIDEO PLAN
 
 গল্পের বিষয়: ${story.take(90)}
-সম্পূর্ণ গল্প: $story
-স্টাইল: $style
-মুড: $mood
+সম্পূর্ণ গল্প: ${story}
+স্টাইল: ${style}
+মুড: ${mood}
 দৈর্ঘ্য: গল্প অনুযায়ী · নির্দিষ্ট সময়সীমা নেই
-ভাষা: $language
-ভয়েস: $voice
-ফরম্যাট: Vertical 9:16 · YouTube Shorts
+ভাষা: ${language}
+ভয়েস: ${voice}
 
-$sceneText
+${sceneText}
 
 ভিডিওর ভয়েস স্ক্রিপ্ট:
-$voiceText
+${voiceText.ifBlank { "কোনো সংলাপ নেই — বর্ণনাকারীর ভয়েস বন্ধ।" }}
 
 শেষের চ্যানেল বার্তা:
 ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।
 
-মান যাচাই:
-✓ দেওয়া গল্পের সব বাক্য দৃশ্য অনুযায়ী সাজানো
-✓ দৃশ্যের সংখ্যা গল্পের দৈর্ঘ্য অনুযায়ী
-✓ সংলাপের সাবটাইটেলে বক্তার নাম দেখানো হবে না
-✓ Shorts-এর 9:16 অনুপাত
-✓ প্রকাশের আগে Preview
+✓ শুধু চিহ্নিত চরিত্রের সংলাপ বলা হবে
+✓ বর্ণনা, শিরোনাম ও দৃশ্যের নির্দেশনা বলা হবে না
+✓ সাবটাইটেলে বক্তার নাম থাকবে না
+✓ শেষের সাবস্ক্রাইব বার্তা থাকবে
 
-নোট: এই ফ্রি সংস্করণে ফোনের TTS ও অন-ডিভাইস 2D অ্যানিমেশন ব্যবহার হয়। এটি এখনো ক্লাউড জেনারেটিভ AI বা 3D ভিডিও নয়।
+নোট: ফোনের বাংলা TTS ও অন-ডিভাইস 2D অ্যানিমেশন; এটি এখনো জেনারেটিভ AI বা phoneme-level নিখুঁত lip-sync নয়।
 """.trimIndent()
 }
