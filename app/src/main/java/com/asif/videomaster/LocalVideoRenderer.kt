@@ -100,12 +100,16 @@ object LocalVideoRenderer {
     // Story environments with full-body characters and optional dialogue captions.
     private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         canvas.save()
-        canvas.scale(WIDTH / 720f, HEIGHT / 1280f)
+        val bg = Paint().apply { color = AndroidColor.BLACK }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
+        val fitScale = minOf(WIDTH / 720f, HEIGHT / 1280f)
+        canvas.scale(fitScale, fitScale)
+        canvas.translate((WIDTH / fitScale - 720f) / 2f, (HEIGHT / fitScale - 1280f) / 2f)
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when(index % 5) {
             0 -> 0xFF8CCFF0.toInt(); 1 -> 0xFFFFC58E.toInt(); 2 -> 0xFF9CC8F0.toInt()
             3 -> 0xFF8DC9E8.toInt(); else -> 0xFFFFB9A8.toInt()
         } }
-        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), sky)
+        canvas.drawRect(0f, 0f, 720f, 1280f, sky)
         val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE18A.toInt() }
         canvas.drawCircle(590f, 145f, 58f, sun)
         val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FDFF.toInt() }
@@ -123,7 +127,7 @@ object LocalVideoRenderer {
             else -> drawRoad(canvas)
         }
         val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF559B61.toInt() }
-        canvas.drawRect(0f, 930f, WIDTH.toFloat(), HEIGHT.toFloat(), ground)
+        canvas.drawRect(0f, 930f, 720f, 1280f, ground)
         val path = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB6A17B.toInt() }
         canvas.drawOval(-120f, 1010f, 850f, 1370f, path)
         val bob = (kotlin.math.sin(frame * 0.13) * 5f).toFloat()
