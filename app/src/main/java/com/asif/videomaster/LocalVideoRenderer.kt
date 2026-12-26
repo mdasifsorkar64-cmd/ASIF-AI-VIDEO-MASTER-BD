@@ -23,7 +23,7 @@ object LocalVideoRenderer {
     private const val FPS = 24
     private const val MIME = "video/avc"
 
-    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", progress: (Int) -> Unit) {
+    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", sceneDurationsMs: List<Long> = emptyList(), ctaDurationMs: Long = 0L, progress: (Int) -> Unit) {
         WIDTH = if (aspectRatio == "16:9") 1280 else 720
         HEIGHT = if (aspectRatio == "16:9") 720 else 1280
         val codec = MediaCodec.createEncoderByType(MIME)
@@ -65,9 +65,14 @@ object LocalVideoRenderer {
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-            val sceneFrames = scenes.map { scene -> (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 5.0f).toInt().coerceAtLeast(4) * FPS) }
+            val sceneFrames = scenes.mapIndexed { sceneIndex, scene ->
+                val actualMs = sceneDurationsMs.getOrNull(sceneIndex) ?: 0L
+                if (actualMs > 0L) kotlin.math.ceil(actualMs * FPS / 1000.0).toInt().coerceAtLeast(FPS)
+                else (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 5.0f).toInt().coerceAtLeast(4) * FPS)
+            }
             val ctaText = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
-            val ctaFrames = (kotlin.math.ceil(ctaText.length / 10f).toInt().coerceAtLeast(5) * FPS)
+            val ctaFrames = if (ctaDurationMs > 0L) kotlin.math.ceil(ctaDurationMs * FPS / 1000.0).toInt().coerceAtLeast(FPS)
+                else (kotlin.math.ceil(ctaText.length / 10f).toInt().coerceAtLeast(5) * FPS)
             val totalFrames = sceneFrames.sum() + ctaFrames
             val storyTitle = plan.lineSequence().firstOrNull { it.startsWith("গল্পের বিষয়:") }
                 ?.substringAfter(":")?.trim().orEmpty().ifBlank { "একটি মজার বাংলা কার্টুন গল্প" }
@@ -76,7 +81,7 @@ object LocalVideoRenderer {
                 repeat(sceneFrames[sceneIndex]) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
-                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, logoBitmap, captionsEnabled, captionStyle)
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, sceneFrames[sceneIndex], logoBitmap, captionsEnabled, captionStyle)
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }
@@ -143,12 +148,12 @@ object LocalVideoRenderer {
     }
 
     // Story environments with full-body characters and optional dialogue captions.
-    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, sceneFrameCount: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         canvas.save()
         val bg = Paint().apply { color = AndroidColor.BLACK }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
         if (WIDTH > HEIGHT) {
-            drawLandscapeScene(canvas, index, heading, line, frame, logoBitmap, captionsEnabled, captionStyle)
+            drawLandscapeScene(canvas, index, heading, line, frame, sceneFrameCount, logoBitmap, captionsEnabled, captionStyle)
             canvas.restore()
             return
         }
@@ -191,8 +196,7 @@ object LocalVideoRenderer {
             else -> index % 2
         }
         val words = line.substringAfter(":", line).trim()
-        val speakingFrames = (kotlin.math.ceil(words.length / 5.0f).toInt().coerceAtLeast(2) * FPS)
-        val isSpeaking = frame < speakingFrames
+        val isSpeaking = frame < sceneFrameCount
         drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
         drawChannelLogo(canvas, logoBitmap)
@@ -236,7 +240,7 @@ object LocalVideoRenderer {
         shown.forEachIndexed { i, value -> canvas.drawText(value, 360f, top + 43f + i * lineHeight, textPaint) }
     }
 
-    private fun drawLandscapeScene(canvas: Canvas, index: Int, heading: String, line: String, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+    private fun drawLandscapeScene(canvas: Canvas, index: Int, heading: String, line: String, frame: Int, sceneFrameCount: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         val sceneText = (heading + " " + line).lowercase()
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (index % 2 == 0) 0xFF8CCFF0.toInt() else 0xFFFFC58E.toInt() }
         canvas.drawRect(0f, 0f, 1280f, 720f, sky)
@@ -279,8 +283,7 @@ object LocalVideoRenderer {
         val bob = kotlin.math.sin(frame * 0.13f) * 4f
         val step = kotlin.math.sin(frame * 0.16f) * 12f
         val speaker = if (line.startsWith("করিম:")) 1 else 0
-        val speakingFrames = (kotlin.math.ceil(line.substringAfter(":", line).trim().length / 5.0f).toInt().coerceAtLeast(2) * FPS)
-        val talking = frame < speakingFrames
+        val talking = frame < sceneFrameCount
         canvas.save()
         canvas.scale(0.78f, 0.78f, 420f + step, 160f + bob)
         drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking, speaker == 0 && talking)
