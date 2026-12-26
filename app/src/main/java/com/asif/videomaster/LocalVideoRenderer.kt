@@ -65,7 +65,7 @@ object LocalVideoRenderer {
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-            val sceneFrames = scenes.map { scene -> (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 7.5f).toInt().coerceAtLeast(4) * FPS) }
+            val sceneFrames = scenes.map { scene -> (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 5.0f).toInt().coerceAtLeast(4) * FPS) }
             val ctaText = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
             val ctaFrames = (kotlin.math.ceil(ctaText.length / 10f).toInt().coerceAtLeast(5) * FPS)
             val totalFrames = sceneFrames.sum() + ctaFrames
@@ -191,7 +191,7 @@ object LocalVideoRenderer {
             else -> index % 2
         }
         val words = line.substringAfter(":", line).trim()
-        val speakingFrames = (kotlin.math.ceil(words.length / 7.5f).toInt().coerceAtLeast(2) * FPS)
+        val speakingFrames = (kotlin.math.ceil(words.length / 5.0f).toInt().coerceAtLeast(2) * FPS)
         val isSpeaking = frame < speakingFrames
         drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
@@ -279,7 +279,7 @@ object LocalVideoRenderer {
         val bob = kotlin.math.sin(frame * 0.13f) * 4f
         val step = kotlin.math.sin(frame * 0.16f) * 12f
         val speaker = if (line.startsWith("করিম:")) 1 else 0
-        val speakingFrames = (kotlin.math.ceil(line.substringAfter(":", line).trim().length / 7.5f).toInt().coerceAtLeast(2) * FPS)
+        val speakingFrames = (kotlin.math.ceil(line.substringAfter(":", line).trim().length / 5.0f).toInt().coerceAtLeast(2) * FPS)
         val talking = frame < speakingFrames
         canvas.save()
         canvas.scale(0.78f, 0.78f, 420f + step, 160f + bob)
