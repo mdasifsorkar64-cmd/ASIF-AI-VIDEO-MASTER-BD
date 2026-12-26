@@ -1,6 +1,11 @@
 package com.asif.videomaster
 
 import android.content.Intent
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
+import java.io.File
+import java.util.concurrent.Executors
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
@@ -33,6 +38,7 @@ private val CardNavy = Color(0xFF171F36)
 private val Muted = Color(0xFFADB8D0)
 
 class MainActivity : ComponentActivity() {
+    private val exportExecutor = Executors.newSingleThreadExecutor()
     private var banglaTts: TextToSpeech? = null
     private var ttsReady = false
     private var banglaAvailable = false
@@ -49,6 +55,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) {
             VideoMasterApp(
+                onExport = { plan -> exportVideo(plan) },
                 onShare = { text ->
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
                     startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
@@ -64,7 +71,37 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
+    private fun exportVideo(plan: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "MP4 Export-এর জন্য Android 10 বা নতুন সংস্করণ প্রয়োজন।", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "কার্টুন ভিডিও তৈরি হচ্ছে—অ্যাপ খোলা রাখো।", Toast.LENGTH_LONG).show()
+        exportExecutor.execute {
+            val temp = File(cacheDir, "asif_storyboard_preview.mp4")
+            try {
+                LocalVideoRenderer.render(plan, temp) { percent ->
+                    if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
+                }
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "ASIF_AI_Cartoon_" + System.currentTimeMillis() + ".mp4")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ASIF AI VIDEO MASTER BD")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Gallery-তে ফাইল তৈরি করা যায়নি")
+                contentResolver.openOutputStream(uri)?.use { output -> temp.inputStream().use { input -> input.copyTo(output) } } ?: throw IllegalStateException("ভিডিও সেভ করা যায়নি")
+                val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                contentResolver.update(uri, done, null, null)
+                runOnUiThread { Toast.makeText(this, "সফল! Gallery → Movies → ASIF AI VIDEO MASTER BD", Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি হয়নি: " + (e.localizedMessage ?: "অজানা সমস্যা"), Toast.LENGTH_LONG).show() }
+            } finally { temp.delete() }
+        }
+    }
+
     override fun onDestroy() {
+        exportExecutor.shutdown()
         banglaTts?.stop()
         banglaTts?.shutdown()
         banglaTts = null
@@ -73,7 +110,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit) {
+private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("3D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
@@ -142,7 +179,10 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit)
                             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(fullPlan)); notice = "প্ল্যান কপি হয়েছে।" }) { Icon(Icons.Default.ContentCopy, null); Text("কপি") }
                             OutlinedButton(onClick = { onSpeak(fullPlan); notice = "ফোনের বাংলা TTS ভয়েস দিয়ে প্ল্যান পড়ার চেষ্টা করা হচ্ছে।" }) { Icon(Icons.Default.VolumeUp, null); Text("শুনুন") }
                             Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
+                        }                        Button(onClick = { onExport(fullPlan) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Icon(Icons.Default.Movie, null); Spacer(Modifier.width(8.dp)); Text("MP4 কার্টুন ভিডিও তৈরি ও Gallery-তে সেভ")
                         }
+                        Text("এটি ফোনেই তৈরি হওয়া ২০ সেকেন্ডের অ্যানিমেটেড স্টোরিবোর্ড ভিডিও; AI-জেনারেটেড চরিত্র/দৃশ্য নয়।", color = Muted, fontSize = 11.sp)
                     }
                 }
                 SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
