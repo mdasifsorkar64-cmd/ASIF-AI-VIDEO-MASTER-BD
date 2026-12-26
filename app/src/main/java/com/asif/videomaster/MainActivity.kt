@@ -175,11 +175,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?) -> Unit) {
     var prompt by remember { mutableStateOf("") }
-    var style by remember { mutableStateOf("3D কার্টুন") }
+    var style by remember { mutableStateOf("2D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
     var mood by remember { mutableStateOf("মজার") }
     var language by remember { mutableStateOf("বাংলা") }
-    var voice by remember { mutableStateOf("পুরুষ কণ্ঠ") }
+    var voice by remember { mutableStateOf("ফোনের বাংলা TTS কণ্ঠ") }
     var tab by remember { mutableStateOf("তৈরি") }
     var result by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("তোমার আইডিয়া লিখে শুরু করো।") }
@@ -203,7 +203,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
         }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("তোমার গল্প, তোমার কার্টুন!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("একটি আইডিয়া দাও—ভিডিওর পরিকল্পনা সাজাতে সাহায্য করবে।", color = Muted, fontSize = 13.sp)
+            Text("একটি আইডিয়া দাও—বাংলা কার্টুন ভিডিও ও থাম্বনেল তৈরি করো।", color = Muted, fontSize = 13.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("তৈরি", "আমার প্ল্যান", "সেটিংস").forEach { item ->
@@ -217,17 +217,17 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     TextButton(onClick = { prompt = sample }) { Icon(Icons.Default.Lightbulb, null); Spacer(Modifier.width(5.dp)); Text("উদাহরণ ব্যবহার করো") }
                 }
                 SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
-                    ChoiceGroup("কার্টুন স্টাইল", listOf("3D কার্টুন", "2D কার্টুন", "Anime"), style) { style = it }
+                    ChoiceGroup("কার্টুন স্টাইল", listOf("2D কার্টুন"), style) { style = it }
                     ChoiceGroup("ভিডিওর মুড", listOf("মজার", "শিক্ষামূলক", "অ্যাডভেঞ্চার", "পারিবারিক"), mood) { mood = it }
                     ChoiceGroup("দৈর্ঘ্য", listOf("প্রায় ৫০ সেকেন্ড (ফ্রি সংস্করণ)"), length) { length = it }
                 }
-                SectionCard("৩ · ভাষা ও ভয়েস", "ফোনে বাংলা Text-to-Speech সমর্থিত থাকলে প্ল্যান শুনতে পারবে।") {
-                    ChoiceGroup("ভাষা", listOf("বাংলা", "বাংলা + English"), language) { language = it }
-                    ChoiceGroup("কণ্ঠের ধরন", listOf("পুরুষ কণ্ঠ", "নারী কণ্ঠ", "শিশুতোষ কণ্ঠ"), voice) { voice = it }
+                SectionCard("৩ · ভাষা ও ভয়েস", "ফোনে বাংলা Text-to-Speech ভয়েস থাকলে ভিডিওতে বাংলা বর্ণনা যোগ হবে।") {
+                    ChoiceGroup("ভাষা", listOf("বাংলা"), language) { language = it }
+                    ChoiceGroup("কণ্ঠ", listOf("ফোনের বাংলা TTS কণ্ঠ"), voice) { voice = it }
                 }
                 Button(onClick = {
                     result = makePlan(prompt, style, mood, length, language, voice)
-                    notice = if (prompt.isBlank()) "একটি নমুনা পরিকল্পনা তৈরি হয়েছে। নিজের আইডিয়া লিখে আবার তৈরি করতে পারো।" else "ভিডিওর প্রাথমিক পরিকল্পনা তৈরি হয়েছে।"
+                    notice = if (prompt.isBlank()) "একটি নমুনা পরিকল্পনা তৈরি হয়েছে। নিজের আইডিয়া লিখে আবার তৈরি করতে পারো।" else "ভিডিওর স্টোরিবোর্ড তৈরি হয়েছে।"
                     tab = "আমার প্ল্যান"
                 }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
                     Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(9.dp)); Text("আমার ভিডিওর প্ল্যান তৈরি করো", fontWeight = FontWeight.Bold)
@@ -251,15 +251,15 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                         Text("ভিডিওতে কোনো ক্যাপশন বা দৃশ্যের লেখা থাকবে না; নির্বাচিত ছবি দিয়ে কোণায় ছোট চ্যানেল লোগো বসবে। থাম্বনেল আলাদা JPG হিসেবে সেভ হবে।", color = Muted, fontSize = 11.sp)
                     }
                 }
-                SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
-                    Text("প্ল্যানের বাংলা লেখা ফোনের নিজস্ব Text-to-Speech ইঞ্জিনে শোনা যায়। MP4-তে দৃশ্যের লেখা থাকবে না। বাংলা ভয়েস ইঞ্জিনের প্রাপ্যতা ফোনভেদে আলাদা; ভিডিওর শেষে ভয়েস যুক্ত করার সুবিধা এখনো যাচাইাধীন।", color = Muted)
+                SectionCard("ভিডিও তৈরির তথ্য", "ফোনেই 2D অ্যানিমেশন ও বাংলা ভয়েস তৈরি হয়।") {
+                    Text("ভিডিওতে দৃশ্যভিত্তিক ব্যাকগ্রাউন্ড, পূর্ণদেহ 2D চরিত্র, চরিত্রভিত্তিক সংলাপ, আনুমানিক মুখ/হাতের অ্যানিমেশন এবং ফোনের বাংলা TTS ভয়েস যুক্ত হয়। বাংলা ভয়েসের প্রাপ্যতা ফোনের TTS ইঞ্জিনের ওপর নির্ভরশীল। এটি 3D বা phoneme-level নিখুঁত lip-sync নয়।", color = Muted)
                     Text("প্রকাশের আগে ভিডিও preview ও তোমার অনুমতি বাধ্যতামূলক থাকবে।", color = Gold, fontWeight = FontWeight.SemiBold)
                 }
             }
             else -> {
                 SectionCard("অ্যাপ সেটিংস", "প্রাথমিক সংস্করণ") {
                     SettingLine("ভিডিও ফরম্যাট", "9:16 YouTube Shorts")
-                    SettingLine("রেজোলিউশন লক্ষ্য", "1080p (provider সমর্থন সাপেক্ষে)")
+                    SettingLine("ভিডিও রেজোলিউশন", "720 × 1280 · 9:16")
                     SettingLine("ব্র্যান্ডিং", "ASIF AI VIDEO MASTER BD")
                     OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.AddAPhoto, null); Spacer(Modifier.width(8.dp))
@@ -270,7 +270,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
                 SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
-                    Text("কোনো পেইড API বা সাবস্ক্রিপশন ব্যবহার করা হচ্ছে না। ফোনেই ২০ সেকেন্ডের স্টোরিবোর্ড অ্যানিমেশন MP4 তৈরি হয়। এটি এখনো পূর্ণ AI-জেনারেটেড কার্টুন, স্বয়ংক্রিয় লিপ-সিঙ্ক বা MP4-এর ভেতরে ভয়েস মিক্সিং করে না।", color = Muted)
+                    Text("সম্পূর্ণ ফ্রি অন-ডিভাইস 2D অ্যানিমেশন; প্রায় ৫০ সেকেন্ডের MP4, বাংলা TTS ভয়েস ও আলাদা JPG থাম্বনেল। ভিডিওতে ক্যাপশন থাকবে না, শুধু ছোট চ্যানেল লোগো থাকবে। এটি জেনারেটিভ AI 3D নয় এবং নিখুঁত phoneme-level lip-sync নয়।", color = Muted)
                 }
             }
         }
