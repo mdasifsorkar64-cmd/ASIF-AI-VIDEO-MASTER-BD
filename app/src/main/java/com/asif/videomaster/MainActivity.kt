@@ -1,6 +1,10 @@
 package com.asif.videomaster
 
 import android.content.Intent
+import android.net.Uri
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ContentValues
 import android.os.Build
 import android.provider.MediaStore
@@ -55,7 +59,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) {
             VideoMasterApp(
-                onExport = { plan -> exportVideo(plan) },
+                onExport = { plan, photoUri -> exportVideo(plan, photoUri) },
                 onShare = { text ->
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
                     startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
@@ -71,7 +75,7 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
-    private fun exportVideo(plan: String) {
+    private fun exportVideo(plan: String, photoUri: String?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             Toast.makeText(this, "MP4 Export-এর জন্য Android 10 বা নতুন সংস্করণ প্রয়োজন।", Toast.LENGTH_LONG).show()
             return
@@ -80,7 +84,8 @@ class MainActivity : ComponentActivity() {
         exportExecutor.execute {
             val temp = File(cacheDir, "asif_storyboard_preview.mp4")
             try {
-                LocalVideoRenderer.render(plan, temp) { percent ->
+                val logoBitmap = photoUri?.let { uriText -> try { contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } }
+                LocalVideoRenderer.render(plan, temp, logoBitmap) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
                 val values = ContentValues().apply {
@@ -93,7 +98,23 @@ class MainActivity : ComponentActivity() {
                 contentResolver.openOutputStream(uri)?.use { output -> temp.inputStream().use { input -> input.copyTo(output) } } ?: throw IllegalStateException("ভিডিও সেভ করা যায়নি")
                 val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 contentResolver.update(uri, done, null, null)
-                runOnUiThread { Toast.makeText(this, "সফল! Gallery → Movies → ASIF AI VIDEO MASTER BD", Toast.LENGTH_LONG).show() }
+                val thumb = File(cacheDir, "asif_thumbnail.jpg")
+                ThumbnailRenderer.render(plan, logoBitmap, thumb)
+                val thumbValues = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "ASIF_AI_Thumbnail_" + System.currentTimeMillis() + ".jpg")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ASIF AI VIDEO MASTER BD")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val thumbUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, thumbValues)
+                if (thumbUri != null) {
+                    contentResolver.openOutputStream(thumbUri)?.use { out -> thumb.inputStream().use { it.copyTo(out) } }
+                    val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                    contentResolver.update(thumbUri, ready, null, null)
+                }
+                thumb.delete()
+                logoBitmap?.recycle()
+                runOnUiThread { Toast.makeText(this, "ভিডিও ও থাম্বনেল সেভ হয়েছে! Movies এবং Pictures → ASIF AI VIDEO MASTER BD", Toast.LENGTH_LONG).show() }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি হয়নি: " + (e.localizedMessage ?: "অজানা সমস্যা"), Toast.LENGTH_LONG).show() }
             } finally { temp.delete() }
@@ -110,7 +131,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String) -> Unit) {
+private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("3D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
@@ -120,6 +141,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
     var tab by remember { mutableStateOf("তৈরি") }
     var result by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("তোমার আইডিয়া লিখে শুরু করো।") }
+    var profilePhotoUri by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> profilePhotoUri = uri?.toString() }
     val clipboard = LocalClipboardManager.current
 
     val sample = "গ্রামের বাজারে দুই বন্ধুর হাস্যকর ভুল বোঝাবুঝি"
@@ -180,14 +203,14 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                             OutlinedButton(onClick = { onSpeak(fullPlan); notice = "ফোনের বাংলা TTS ভয়েস দিয়ে প্ল্যান পড়ার চেষ্টা করা হচ্ছে।" }) { Icon(Icons.Default.VolumeUp, null); Text("শুনুন") }
                             Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
                         }
-                        Button(onClick = { onExport(fullPlan) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = { onExport(fullPlan, profilePhotoUri) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Movie, null); Spacer(Modifier.width(8.dp)); Text("MP4 কার্টুন ভিডিও তৈরি ও Gallery-তে সেভ")
                         }
-                        Text("এটি ফোনেই তৈরি হওয়া ২০ সেকেন্ডের অ্যানিমেটেড স্টোরিবোর্ড ভিডিও; AI-জেনারেটেড চরিত্র/দৃশ্য নয়।", color = Muted, fontSize = 11.sp)
+                        Text("ভিডিওতে কোনো ক্যাপশন বা দৃশ্যের লেখা থাকবে না; নির্বাচিত ছবি দিয়ে কোণায় ছোট চ্যানেল লোগো বসবে। থাম্বনেল আলাদা JPG হিসেবে সেভ হবে।", color = Muted, fontSize = 11.sp)
                     }
                 }
                 SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
-                    Text("প্ল্যানের বাংলা লেখা ফোনের নিজস্ব Text-to-Speech ইঞ্জিনে শোনা যায়। MP4 ভিডিওতে বর্তমানে অ্যানিমেটেড চরিত্র, গল্পের শিরোনাম ও প্ল্যানের পাঁচটি দৃশ্যের লেখা থাকে; ভয়েস আলাদা করে শুনতে হবে।", color = Muted)
+                    Text("প্ল্যানের বাংলা লেখা ফোনের নিজস্ব Text-to-Speech ইঞ্জিনে শোনা যায়। MP4-তে দৃশ্যের লেখা থাকবে না। বাংলা ভয়েস ইঞ্জিনের প্রাপ্যতা ফোনভেদে আলাদা; ভিডিওর শেষে ভয়েস যুক্ত করার সুবিধা এখনো যাচাইাধীন।", color = Muted)
                     Text("প্রকাশের আগে ভিডিও preview ও তোমার অনুমতি বাধ্যতামূলক থাকবে।", color = Gold, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -196,6 +219,11 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     SettingLine("ভিডিও ফরম্যাট", "9:16 YouTube Shorts")
                     SettingLine("রেজোলিউশন লক্ষ্য", "1080p (provider সমর্থন সাপেক্ষে)")
                     SettingLine("ব্র্যান্ডিং", "ASIF AI VIDEO MASTER BD")
+                    OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.AddAPhoto, null); Spacer(Modifier.width(8.dp))
+                        Text(if (profilePhotoUri == null) "চ্যানেলের প্রোফাইল ছবি নির্বাচন" else "প্রোফাইল ছবি নির্বাচিত · বদলাতে চাপ দাও")
+                    }
+                    Text("এই ছবিটি ভিডিওর এক কোণে ছোট লোগো এবং থাম্বনেলে ব্যবহার হবে।", color = Muted, fontSize = 11.sp)
                     SettingLine("ডেটা নিরাপত্তা", "API key অ্যাপের ভিতরে রাখা হবে না")
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
