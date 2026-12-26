@@ -21,7 +21,7 @@ object LocalVideoRenderer {
     private const val WIDTH = 720
     private const val HEIGHT = 1280
     private const val FPS = 24
-    private const val SCENE_SECONDS = 4
+    private const val SCENE_SECONDS = 8
     private const val MIME = "video/avc"
 
     fun render(plan: String, output: File, logoBitmap: Bitmap?, progress: (Int) -> Unit) {
