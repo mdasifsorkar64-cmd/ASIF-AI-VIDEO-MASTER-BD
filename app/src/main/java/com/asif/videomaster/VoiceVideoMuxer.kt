@@ -56,6 +56,72 @@ object VoiceVideoMuxer {
         }
     }
 
+    /** Adds a quiet, original synthesized instrumental bed and ducks it under speech. */
+    fun mixWithGeneratedMusic(input: File, output: File) {
+        val info = readWav(input)
+        require(info.bits == 16) { "Music mix requires 16-bit PCM" }
+        RandomAccessFile(input, "r").use { source ->
+            RandomAccessFile(output, "rw").use { target ->
+                target.setLength(0)
+                fun ascii(value: String) { target.write(value.toByteArray(Charsets.US_ASCII)) }
+                fun leInt(value: Long) {
+                    target.write((value and 255L).toInt())
+                    target.write(((value shr 8) and 255L).toInt())
+                    target.write(((value shr 16) and 255L).toInt())
+                    target.write(((value shr 24) and 255L).toInt())
+                }
+                fun leShort(value: Int) { target.write(value and 255); target.write((value shr 8) and 255) }
+                ascii("RIFF"); leInt(36L + info.pcmSize); ascii("WAVE")
+                ascii("fmt "); leInt(16L); leShort(1); leShort(info.channels)
+                leInt(info.sampleRate.toLong()); leInt(info.sampleRate.toLong() * info.channels * 2)
+                leShort(info.channels * 2); leShort(16); ascii("data"); leInt(info.pcmSize.toLong())
+                source.seek(info.pcmOffset)
+                val block = ByteArray(32 * 1024)
+                var remaining = info.pcmSize
+                var frameIndex = 0L
+                val twoPi = Math.PI * 2.0
+                while (remaining > 0) {
+                    val count = minOf(block.size, remaining)
+                    val aligned = count - count % (info.channels * 2)
+                    source.readFully(block, 0, aligned)
+                    var offset = 0
+                    while (offset < aligned) {
+                        var speechPeak = 0
+                        for (ch in 0 until info.channels) {
+                            val at = offset + ch * 2
+                            val sample = ((block[at + 1].toInt() shl 8) or (block[at].toInt() and 255)).toShort().toInt()
+                            speechPeak = maxOf(speechPeak, kotlin.math.abs(sample))
+                        }
+                        val seconds = frameIndex.toDouble() / info.sampleRate
+                        val chord = (seconds / 3.0).toInt() % 4
+                        val roots = doubleArrayOf(196.0, 174.61, 146.83, 164.81)
+                        val root = roots[chord]
+                        val beat = (seconds % 1.5) / 1.5
+                        val melodyNotes = doubleArrayOf(root * 2.0, root * 2.5, root * 3.0, root * 2.5)
+                        val note = melodyNotes[((seconds / 1.5).toInt() + chord) % melodyNotes.size]
+                        val pulse = kotlin.math.sin(Math.PI * beat).coerceAtLeast(0.0)
+                        val music = (
+                            kotlin.math.sin(twoPi * root * seconds) * 0.020 +
+                            kotlin.math.sin(twoPi * root * 1.5 * seconds) * 0.010 +
+                            kotlin.math.sin(twoPi * note * seconds) * 0.008 * pulse
+                        ) * if (speechPeak > 700) 0.20 else 1.0
+                        for (ch in 0 until info.channels) {
+                            val at = offset + ch * 2
+                            val original = ((block[at + 1].toInt() shl 8) or (block[at].toInt() and 255)).toShort().toInt()
+                            val mixed = (original + music * 32767.0).toInt().coerceIn(-32768, 32767)
+                            block[at] = (mixed and 255).toByte()
+                            block[at + 1] = ((mixed shr 8) and 255).toByte()
+                        }
+                        offset += info.channels * 2
+                        frameIndex++
+                    }
+                    target.write(block, 0, aligned)
+                    remaining -= aligned
+                }
+            }
+        }
+    }
+
     private data class Wav(val pcmOffset: Long, val pcmSize: Int, val sampleRate: Int, val channels: Int, val bits: Int)
 
     private fun readWav(file: File): Wav {
