@@ -239,6 +239,43 @@ object LocalVideoRenderer {
         canvas.drawRoundRect(x+2f,y+310f-legSwing,x+45f,y+335f-legSwing,10f,10f,p)
     }
 
+
+    private fun drawChannelLogo(canvas: Canvas, logoBitmap: Bitmap?) {
+        val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAA101A35.toInt() }
+        canvas.drawRoundRect(24f, 24f, 300f, 104f, 22f, 22f, panel)
+        if (logoBitmap != null && !logoBitmap.isRecycled) {
+            val dst = android.graphics.RectF(38f, 38f, 90f, 90f)
+            val save = canvas.save()
+            val clip = android.graphics.Path().apply {
+                addCircle(64f, 64f, 26f, android.graphics.Path.Direction.CW)
+            }
+            canvas.clipPath(clip)
+            canvas.drawBitmap(logoBitmap, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restoreToCount(save)
+            canvas.drawCircle(64f, 64f, 27f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+            })
+        } else {
+            canvas.drawCircle(64f, 64f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC857.toInt() })
+            val initial = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF101A35.toInt()
+                textSize = 25f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("AS", 64f, 73f, initial)
+        }
+        val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE
+            textSize = 18f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setShadowLayer(3f, 1f, 1f, AndroidColor.BLACK)
+        }
+        canvas.drawText("ASIF AI VIDEO MASTER BD", 105f, 70f, brand)
+    }
+
     private fun drawWrapped(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, maxWidth: Float, lineHeight: Float) {
         val words = text.split(" ")
         val lines = mutableListOf<String>()
