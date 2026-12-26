@@ -146,7 +146,7 @@ object VoiceVideoMuxer {
             muxer.start()
             v.selectTrack(vt); a.selectTrack(at)
             copySamples(v, muxer, outV)
-            copySamples(a, muxer, outA, 15_000_000L)
+            copySamples(a, muxer, outA)
         } finally {
             try { muxer.stop() } catch (_: Exception) {}
             muxer.release(); v.release(); a.release()
