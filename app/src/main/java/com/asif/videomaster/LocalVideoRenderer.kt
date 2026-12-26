@@ -42,13 +42,20 @@ object LocalVideoRenderer {
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer.setOrientationHint(0)
 
-            val scenes = listOf(
+            val fallbackScenes = listOf(
                 "গল্পের শুরু" to "আজকের গল্পে আছে নতুন এক মজার ঘটনা!",
                 "চরিত্র পরিচয়" to "দুই বন্ধু হাজির হয়েছে এক নতুন অভিযানে।",
                 "মূল ঘটনা" to "হঠাৎ করেই ঘটল অপ্রত্যাশিত কাণ্ড!",
                 "মজার মোড়" to "সবাই অবাক—এমনটা কেউ ভাবেনি!",
                 "শেষ কথা" to "ভালো লাগলে লাইক ও সাবস্ক্রাইব করো!"
             )
+            val planLines = plan.lineSequence().map { it.trim() }.toList()
+            val parsedScenes = planLines.indices.filter { planLines[it].startsWith("দৃশ্য") }.mapNotNull { i ->
+                val heading = planLines[i].substringAfter("—", planLines[i]).trim()
+                val narration = planLines.drop(i + 1).firstOrNull { it.isNotBlank() && !it.startsWith("দৃশ্য") && !it.startsWith("মান যাচাই") }
+                if (narration == null) null else heading to narration
+            }
+            val scenes = if (parsedScenes.size >= 5) parsedScenes.take(5) else fallbackScenes
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = AndroidColor.WHITE
                 textAlign = Paint.Align.CENTER
