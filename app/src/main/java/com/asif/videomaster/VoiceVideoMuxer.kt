@@ -17,6 +17,45 @@ object VoiceVideoMuxer {
         try { muxTracks(video, aacMp4, output) } finally { aacMp4.delete() }
     }
 
+    fun concatenateWavs(inputs: List<File>, output: File) {
+        require(inputs.isNotEmpty()) { "কোনো ভয়েস অংশ পাওয়া যায়নি" }
+        val parts = inputs.map { it to readWav(it) }
+        val first = parts.first().second
+        require(parts.all { it.second.sampleRate == first.sampleRate && it.second.channels == first.channels && it.second.bits == 16 }) {
+            "সব ভয়েস অংশের অডিও ফরম্যাট এক হতে হবে"
+        }
+        val dataSize = parts.sumOf { it.second.pcmSize.toLong() }
+        require(dataSize <= 0xffffffffL - 36L) { "ভয়েস ফাইলটি খুব বড়" }
+        RandomAccessFile(output, "rw").use { out ->
+            out.setLength(0)
+            fun ascii(value: String) { out.write(value.toByteArray(Charsets.US_ASCII)) }
+            fun leInt(value: Long) {
+                out.write((value and 255L).toInt())
+                out.write(((value shr 8) and 255L).toInt())
+                out.write(((value shr 16) and 255L).toInt())
+                out.write(((value shr 24) and 255L).toInt())
+            }
+            fun leShort(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
+            ascii("RIFF"); leInt(36L + dataSize); ascii("WAVE")
+            ascii("fmt "); leInt(16); leShort(1); leShort(first.channels)
+            leInt(first.sampleRate.toLong()); leInt(first.sampleRate.toLong() * first.channels * 2)
+            leShort(first.channels * 2); leShort(16); ascii("data"); leInt(dataSize)
+            parts.forEach { (file, wav) ->
+                RandomAccessFile(file, "r").use { source ->
+                    source.seek(wav.pcmOffset)
+                    var remaining = wav.pcmSize
+                    val buffer = ByteArray(64 * 1024)
+                    while (remaining > 0) {
+                        val count = minOf(buffer.size, remaining)
+                        source.readFully(buffer, 0, count)
+                        out.write(buffer, 0, count)
+                        remaining -= count
+                    }
+                }
+            }
+        }
+    }
+
     private data class Wav(val pcmOffset: Long, val pcmSize: Int, val sampleRate: Int, val channels: Int, val bits: Int)
 
     private fun readWav(file: File): Wav {
