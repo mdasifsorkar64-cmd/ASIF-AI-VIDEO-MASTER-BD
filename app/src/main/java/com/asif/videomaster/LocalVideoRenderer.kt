@@ -99,6 +99,8 @@ object LocalVideoRenderer {
 
     // Story environments with full-body characters and optional dialogue captions.
     private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+        canvas.save()
+        canvas.scale(WIDTH / 720f, HEIGHT / 1280f)
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when(index % 5) {
             0 -> 0xFF8CCFF0.toInt(); 1 -> 0xFFFFC58E.toInt(); 2 -> 0xFF9CC8F0.toInt()
             3 -> 0xFF8DC9E8.toInt(); else -> 0xFFFFB9A8.toInt()
@@ -139,6 +141,7 @@ object LocalVideoRenderer {
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
         drawChannelLogo(canvas, logoBitmap)
         if (captionsEnabled) drawDialogueCaption(canvas, line, captionStyle)
+        canvas.restore()
     }
 
     private fun drawDialogueCaption(canvas: Canvas, rawLine: String, style: String) {
