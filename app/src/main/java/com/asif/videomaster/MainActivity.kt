@@ -12,6 +12,9 @@ import java.io.File
 import java.util.concurrent.Executors
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.widget.Toast
 import java.util.Locale
 import androidx.activity.ComponentActivity
@@ -82,12 +85,18 @@ class MainActivity : ComponentActivity() {
         }
         Toast.makeText(this, "কার্টুন ভিডিও তৈরি হচ্ছে—অ্যাপ খোলা রাখো।", Toast.LENGTH_LONG).show()
         exportExecutor.execute {
-            val temp = File(cacheDir, "asif_storyboard_preview.mp4")
+            val silentVideo = File(cacheDir, "asif_storyboard_silent.mp4")
+            val voicedVideo = File(cacheDir, "asif_storyboard_with_voice.mp4")
+            val voiceWav = File(cacheDir, "asif_cta_voice.wav")
             try {
                 val logoBitmap = photoUri?.let { uriText -> try { contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } }
-                LocalVideoRenderer.render(plan, temp, logoBitmap) { percent ->
+                LocalVideoRenderer.render(plan, silentVideo, logoBitmap) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
+                val cta = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
+                if (!ttsReady || !banglaAvailable) throw IllegalStateException("ফোনে বাংলা Text-to-Speech ভয়েস ইনস্টল করুন: Settings → Text-to-Speech output → বাংলা।")
+                synthesizeCta(voiceWav, cta)
+                VoiceVideoMuxer.merge(silentVideo, voiceWav, voicedVideo)
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, "ASIF_AI_Cartoon_" + System.currentTimeMillis() + ".mp4")
                     put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -95,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     put(MediaStore.Video.Media.IS_PENDING, 1)
                 }
                 val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Gallery-তে ফাইল তৈরি করা যায়নি")
-                contentResolver.openOutputStream(uri)?.use { output -> temp.inputStream().use { input -> input.copyTo(output) } } ?: throw IllegalStateException("ভিডিও সেভ করা যায়নি")
+                contentResolver.openOutputStream(uri)?.use { output -> voicedVideo.inputStream().use { input -> input.copyTo(output) } } ?: throw IllegalStateException("ভিডিও সেভ করা যায়নি")
                 val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 contentResolver.update(uri, done, null, null)
                 val thumb = File(cacheDir, "asif_thumbnail.jpg")
@@ -117,8 +126,31 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { Toast.makeText(this, "ভিডিও ও থাম্বনেল সেভ হয়েছে! Movies এবং Pictures → ASIF AI VIDEO MASTER BD", Toast.LENGTH_LONG).show() }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি হয়নি: " + (e.localizedMessage ?: "অজানা সমস্যা"), Toast.LENGTH_LONG).show() }
-            } finally { temp.delete() }
+            } finally {
+                silentVideo.delete()
+                voicedVideo.delete()
+                voiceWav.delete()
+            }
         }
+    }
+
+    private fun synthesizeCta(output: File, text: String) {
+        val engine = banglaTts ?: throw IllegalStateException("বাংলা ভয়েস ইঞ্জিন পাওয়া যায়নি")
+        val latch = CountDownLatch(1)
+        var error: String? = null
+        val utteranceId = "asif_cta_" + System.currentTimeMillis()
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
+            override fun onDone(id: String?) { if (id == utteranceId) latch.countDown() }
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String?) { if (id == utteranceId) { error = "বাংলা ভয়েস তৈরি করা যায়নি"; latch.countDown() } }
+            override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) { error = "বাংলা ভয়েস তৈরি করতে সমস্যা ($errorCode)"; latch.countDown() } }
+        })
+        val result = engine.synthesizeToFile(text, Bundle(), output, utteranceId)
+        if (result != TextToSpeech.SUCCESS) throw IllegalStateException("বাংলা ভয়েস তৈরি শুরু করা যায়নি")
+        if (!latch.await(90, TimeUnit.SECONDS)) throw IllegalStateException("বাংলা ভয়েস তৈরির সময় শেষ হয়ে গেছে")
+        error?.let { throw IllegalStateException(it) }
+        if (!output.exists() || output.length() < 1000) throw IllegalStateException("বাংলা ভয়েস ফাইল তৈরি হয়নি")
     }
 
     override fun onDestroy() {
