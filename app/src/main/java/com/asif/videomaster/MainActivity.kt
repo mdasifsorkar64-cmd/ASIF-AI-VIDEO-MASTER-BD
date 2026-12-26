@@ -91,11 +91,15 @@ class MainActivity : ComponentActivity() {
             val voiceWav = File(cacheDir, "asif_cta_voice.wav")
             try {
                 val logoBitmap = photoUri?.let { uriText -> try { contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } }
-                LocalVideoRenderer.render(plan, silentVideo, logoBitmap, captions, captionStyle, aspectRatio) { percent ->
+                if (!ttsReady || !banglaAvailable) throw IllegalStateException("ফোনে বাংলা Text-to-Speech ভয়েস ইনস্টল করুন: Settings → Text-to-Speech output → বাংলা।")
+                val actualVoiceDurations = synthesizeCharacterVoices(plan, voiceWav)
+                LocalVideoRenderer.render(
+                    plan, silentVideo, logoBitmap, captions, captionStyle, aspectRatio,
+                    sceneDurationsMs = actualVoiceDurations.dropLast(1),
+                    ctaDurationMs = actualVoiceDurations.lastOrNull() ?: 10_000L
+                ) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
-                if (!ttsReady || !banglaAvailable) throw IllegalStateException("ফোনে বাংলা Text-to-Speech ভয়েস ইনস্টল করুন: Settings → Text-to-Speech output → বাংলা।")
-                synthesizeCharacterVoices(plan, voiceWav)
                 VoiceVideoMuxer.merge(silentVideo, voiceWav, voicedVideo)
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, "ASIF_AI_Cartoon_" + System.currentTimeMillis() + ".mp4")
@@ -150,7 +154,7 @@ class MainActivity : ComponentActivity() {
             .ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
     }
 
-    private fun synthesizeCharacterVoices(plan: String, output: File) {
+    private fun synthesizeCharacterVoices(plan: String, output: File): List<Long> {
         val engine = banglaTts ?: throw IllegalStateException("বাংলা ভয়েস ইঞ্জিন পাওয়া যায়নি")
         val dialogueLines = plan.lineSequence().map { it.trim() }
             .filter { it.startsWith("রহিম:") || it.startsWith("করিম:") }
@@ -163,6 +167,7 @@ class MainActivity : ComponentActivity() {
         val all = speech + listOf(Triple("চ্যানেল বার্তা",
             "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন.", 1.0f))
         val segments = mutableListOf<File>()
+        val segmentDurations = mutableListOf<Long>()
         val rawSpeech = File(cacheDir, "asif_speech_only.wav")
         val offlineBanglaVoices = engine.voices?.filter {
             it.locale.language == "bn" && !it.isNetworkConnectionRequired
@@ -184,6 +189,7 @@ class MainActivity : ComponentActivity() {
                 engine.setPitch(item.third)
                 engine.setSpeechRate(if (item.first == "রহিম") 0.96f else if (item.first == "করিম") 1.04f else 1.0f)
                 synthesizeSegment(engine, segment, item.second)
+                segmentDurations.add(VoiceVideoMuxer.wavDurationMs(segment))
             }
             VoiceVideoMuxer.concatenateWavs(segments, rawSpeech)
             VoiceVideoMuxer.mixWithGeneratedMusic(rawSpeech, output)
@@ -193,6 +199,7 @@ class MainActivity : ComponentActivity() {
             rawSpeech.delete()
             segments.forEach { it.delete() }
         }
+        return segmentDurations
     }
 
     private fun synthesizeSegment(engine: TextToSpeech, output: File, text: String) {
