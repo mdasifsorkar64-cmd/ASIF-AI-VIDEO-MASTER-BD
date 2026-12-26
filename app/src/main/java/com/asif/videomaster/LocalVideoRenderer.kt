@@ -24,7 +24,7 @@ object LocalVideoRenderer {
     private const val SCENE_SECONDS = 10
     private const val MIME = "video/avc"
 
-    fun render(plan: String, output: File, logoBitmap: Bitmap?, progress: (Int) -> Unit) {
+    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, progress: (Int) -> Unit) {
         val codec = MediaCodec.createEncoderByType(MIME)
         var muxer: MediaMuxer? = null
         var inputSurface: Surface? = null
@@ -72,7 +72,7 @@ object LocalVideoRenderer {
                 repeat(SCENE_SECONDS * FPS) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
-                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, logoBitmap)
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, logoBitmap, captionsEnabled, captionStyle)
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }
@@ -94,8 +94,8 @@ object LocalVideoRenderer {
         }
     }
 
-    // Story environments with full-body characters. No captions or scene text are drawn.
-    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?) {
+    // Story environments with full-body characters and optional dialogue captions.
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when(index % 5) {
             0 -> 0xFF8CCFF0.toInt(); 1 -> 0xFFFFC58E.toInt(); 2 -> 0xFF9CC8F0.toInt()
             3 -> 0xFF8DC9E8.toInt(); else -> 0xFFFFB9A8.toInt()
@@ -135,6 +135,43 @@ object LocalVideoRenderer {
         drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
         drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
         drawChannelLogo(canvas, logoBitmap)
+        if (captionsEnabled) drawDialogueCaption(canvas, line, captionStyle)
+    }
+
+    private fun drawDialogueCaption(canvas: Canvas, rawLine: String, style: String) {
+        val dialogue = rawLine.substringAfter(":", rawLine).trim()
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (style == "হলুদ বক্স") 0xFF241A0A.toInt() else AndroidColor.WHITE
+            textSize = 31f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setShadowLayer(2f, 1f, 2f, AndroidColor.BLACK)
+        }
+        val maxWidth = 630f
+        val words = dialogue.split(Regex("\\s+"))
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (textPaint.measureText(candidate) > maxWidth && current.isNotEmpty()) {
+                lines.add(current)
+                current = word
+            } else current = candidate
+        }
+        if (current.isNotEmpty()) lines.add(current)
+        val shown = lines.take(3)
+        val lineHeight = 42f
+        val boxHeight = shown.size * lineHeight + 34f
+        val top = 1195f - boxHeight
+        val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = when(style) {
+                "হলুদ বক্স" -> 0xFFFFD45C.toInt()
+                "সাদা লেখা" -> 0x00000000
+                else -> 0xCC090909.toInt()
+            }
+        }
+        if (style != "সাদা লেখা") canvas.drawRoundRect(34f, top, 686f, 1195f, 22f, 22f, boxPaint)
+        shown.forEachIndexed { i, value -> canvas.drawText(value, 360f, top + 43f + i * lineHeight, textPaint) }
     }
 
     private fun drawVillage(canvas: Canvas, frame: Int) {
