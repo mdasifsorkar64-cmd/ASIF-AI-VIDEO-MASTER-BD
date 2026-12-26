@@ -91,53 +91,41 @@ object LocalVideoRenderer {
         }
     }
 
+    // Clean animation-only frames: absolutely no text, captions, logos, labels or watermarks.
     private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int) {
-        val colors = arrayOf(
-            intArrayOf(0xFF102A43.toInt(), 0xFF243B55.toInt()),
-            intArrayOf(0xFF42275A.toInt(), 0xFF734B6D.toInt()),
-            intArrayOf(0xFF134E5E.toInt(), 0xFF71B280.toInt()),
-            intArrayOf(0xFF614385.toInt(), 0xFF516395.toInt()),
-            intArrayOf(0xFF232526.toInt(), 0xFF414345.toInt())
+        val palettes = arrayOf(
+            intArrayOf(0xFF78C7F2.toInt(), 0xFFDAF3FF.toInt()),
+            intArrayOf(0xFFFFC6A5.toInt(), 0xFFFFE8B8.toInt()),
+            intArrayOf(0xFF8ED6B5.toInt(), 0xFFE3F6C8.toInt()),
+            intArrayOf(0xFF9B9DEB.toInt(), 0xFFE8D9FF.toInt()),
+            intArrayOf(0xFFFFB6C8.toInt(), 0xFFFFE0D2.toInt())
         )
-        val c = colors[index]
-        canvas.drawColor(c[0])
-        val paintBg = Paint(Paint.ANTI_ALIAS_FLAG)
-        paintBg.shader = android.graphics.LinearGradient(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), c[0], c[1], android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), paintBg)
+        val colors = palettes[index % palettes.size]
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, HEIGHT.toFloat(), colors[0], colors[1], android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
 
-        paint.textSize = 30f
-        paint.color = 0xFFFFD166.toInt()
-        canvas.drawText("ASIF AI VIDEO MASTER BD", WIDTH / 2f, 105f, paint)
-        paint.color = AndroidColor.WHITE
-        paint.textSize = 42f
-        canvas.drawText("দৃশ্য ${index + 1} / ৫", WIDTH / 2f, 205f, paint)
-        paint.textSize = 27f
-        drawWrapped(canvas, storyTitle, WIDTH / 2f, 285f, paint, 620f, 38f)
+        // Sun and drifting clouds create a changing, text-free cartoon environment.
+        val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE28A.toInt() }
+        canvas.drawCircle(590f, 155f, 66f, sun)
+        val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEFFFFFFF.toInt() }
+        val cloudX = ((frame * 1.1f) % 900f) - 100f
+        canvas.drawCircle(cloudX, 270f, 42f, cloud)
+        canvas.drawCircle(cloudX + 48f, 250f, 55f, cloud)
+        canvas.drawCircle(cloudX + 100f, 275f, 39f, cloud)
+        canvas.drawRoundRect(cloudX - 5f, 265f, cloudX + 105f, 310f, 22f, 22f, cloud)
 
-        // Friendly original cartoon-style stick characters.
-        val bob = (kotlin.math.sin(frame * 0.18) * 18).toFloat()
-        drawCharacter(canvas, WIDTH * 0.34f, 500f + bob, 0xFFFFC857.toInt(), frame, index % 2 == 0)
-        drawCharacter(canvas, WIDTH * 0.67f, 500f - bob, 0xFF80D8FF.toInt(), frame + 12, index % 2 != 0)
+        // Rolling green ground; no text is drawn anywhere in the exported frame.
+        val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5EAD73.toInt() }
+        canvas.drawOval(-130f, 900f, 850f, 1390f, ground)
+        val ground2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF438B60.toInt() }
+        canvas.drawOval(250f, 1030f, 930f, 1450f, ground2)
 
-        // Animated speech-caption panel, kept inside the Shorts safe area.
-        val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99081020.toInt() }
-        canvas.drawRoundRect(48f, 900f, WIDTH - 48f, 1080f, 28f, 28f, panel)
-        paint.color = 0xFFFFD166.toInt()
-        paint.textSize = 24f
-        canvas.drawText("গল্পের সংলাপ", WIDTH / 2f, 940f, paint)
-        paint.color = AndroidColor.WHITE
-        paint.textSize = 30f
-        drawWrapped(canvas, line, WIDTH / 2f, 990f, paint, 570f, 38f)
-
-        paint.color = AndroidColor.WHITE
-        paint.textSize = 48f
-        canvas.drawText(heading, WIDTH / 2f, 760f, paint)
-        paint.textSize = 32f
-        drawWrapped(canvas, line, 620f, 850f, paint, 590f, 44f)
-        paint.textSize = 23f
-        paint.color = 0xFFE4EAF5.toInt()
-        canvas.drawText("একটি বাংলা কার্টুন গল্প", WIDTH / 2f, 1135f, paint)
-        canvas.drawText("YouTube Shorts · 9:16", WIDTH / 2f, 1190f, paint)
+        val bob = (kotlin.math.sin(frame * 0.18) * 18f).toFloat()
+        val walk = (kotlin.math.sin(frame * 0.12) * 12f).toFloat()
+        drawCharacter(canvas, WIDTH * 0.34f + walk, 545f + bob, 0xFFFFC857.toInt(), frame, index % 2 == 0)
+        drawCharacter(canvas, WIDTH * 0.67f - walk, 545f - bob, 0xFF80D8FF.toInt(), frame + 12, index % 2 != 0)
     }
 
     private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, wave: Boolean) {
