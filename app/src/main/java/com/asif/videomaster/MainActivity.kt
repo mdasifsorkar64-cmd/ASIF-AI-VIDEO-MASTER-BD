@@ -156,7 +156,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     ChoiceGroup("ভিডিওর মুড", listOf("মজার", "শিক্ষামূলক", "অ্যাডভেঞ্চার", "পারিবারিক"), mood) { mood = it }
                     ChoiceGroup("দৈর্ঘ্য", listOf("৩০–৬০ সেকেন্ড", "৬০–৯০ সেকেন্ড", "২–৩ মিনিট"), length) { length = it }
                 }
-                SectionCard("৩ · ভাষা ও ভয়েস", "ভয়েস জেনারেশন সংযোগ হলে এই পছন্দ ব্যবহার হবে।") {
+                SectionCard("৩ · ভাষা ও ভয়েস", "ফোনে বাংলা Text-to-Speech সমর্থিত থাকলে প্ল্যান শুনতে পারবে।") {
                     ChoiceGroup("ভাষা", listOf("বাংলা", "বাংলা + English"), language) { language = it }
                     ChoiceGroup("কণ্ঠের ধরন", listOf("পুরুষ কণ্ঠ", "নারী কণ্ঠ", "শিশুতোষ কণ্ঠ"), voice) { voice = it }
                 }
@@ -187,7 +187,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     }
                 }
                 SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
-                    Text("এই সংস্করণে প্ল্যান ফোনের নিজস্ব Text-to-Speech ইঞ্জিন দিয়ে শোনার সুবিধা যোগ হয়েছে। বাংলা ভয়েস ফোনে ইনস্টল থাকা ও সমর্থিত হওয়ার ওপর ফল নির্ভর করবে।", color = Muted)
+                    Text("প্ল্যানের বাংলা লেখা ফোনের নিজস্ব Text-to-Speech ইঞ্জিনে শোনা যায়। MP4 ভিডিওতে বর্তমানে অ্যানিমেটেড চরিত্র, গল্পের শিরোনাম ও প্ল্যানের পাঁচটি দৃশ্যের লেখা থাকে; ভয়েস আলাদা করে শুনতে হবে।", color = Muted)
                     Text("প্রকাশের আগে ভিডিও preview ও তোমার অনুমতি বাধ্যতামূলক থাকবে।", color = Gold, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -200,7 +200,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
                 SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
-                    Text("কোনো পেইড API বা সাবস্ক্রিপশন ব্যবহার করা হচ্ছে না। এই সংস্করণ এখনো স্বয়ংক্রিয় কার্টুন অ্যানিমেশন বা MP4 ভিডিও রেন্ডার করে না; সেগুলো পরের ধাপ।", color = Muted)
+                    Text("কোনো পেইড API বা সাবস্ক্রিপশন ব্যবহার করা হচ্ছে না। ফোনেই ২০ সেকেন্ডের স্টোরিবোর্ড অ্যানিমেশন MP4 তৈরি হয়। এটি এখনো পূর্ণ AI-জেনারেটেড কার্টুন, স্বয়ংক্রিয় লিপ-সিঙ্ক বা MP4-এর ভেতরে ভয়েস মিক্সিং করে না।", color = Muted)
                 }
             }
         }
