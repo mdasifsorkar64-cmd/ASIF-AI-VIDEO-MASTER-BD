@@ -256,7 +256,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
         projectPrefs.edit().putString("last_plan", result).putString("last_prompt", prompt).apply()
     }
 
-    val sample = "গ্রামের বাজারে দুই বন্ধুর হাস্যকর ভুল বোঝাবুঝি"
+    val sample = "রহিম: করিম, তুমি বাজারে গিয়ে শুধু একটা আলু কিনতে বলেছিলাম!\nকরিম: কিনেছি তো! কিন্তু দোকানদার একটা কিনলে একটা ফ্রি দিয়েছে!\nরহিম: তাহলে তোমার হাতে এতগুলো আলু কেন?\nকরিম: ফ্রি জিনিস ফেলে আসতে মন চায়নি!\nরহিম: বাহ, তুমি তো বাজারের সবচেয়ে বড় ব্যবসায়ী!"
     val fullPlan = if (result.isBlank()) "" else result
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B2A4A), Navy))).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
