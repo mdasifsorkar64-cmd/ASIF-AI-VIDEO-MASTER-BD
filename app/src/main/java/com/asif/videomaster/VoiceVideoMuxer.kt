@@ -57,7 +57,7 @@ object VoiceVideoMuxer {
     }
 
     /** Adds a quiet, original synthesized instrumental bed and ducks it under speech. */
-    fun mixWithGeneratedMusic(input: File, output: File) {
+    fun mixWithGeneratedMusic(input: File, output: File, soundEffectTimesMs: List<Long> = emptyList()) {
         val info = readWav(input)
         require(info.bits == 16) { "Music mix requires 16-bit PCM" }
         RandomAccessFile(input, "r").use { source ->
@@ -79,6 +79,8 @@ object VoiceVideoMuxer {
                 val block = ByteArray(32 * 1024)
                 var remaining = info.pcmSize
                 var frameIndex = 0L
+                val effectTimes = soundEffectTimesMs.sorted().map { it / 1000.0 }
+                var effectIndex = 0
                 val twoPi = Math.PI * 2.0
                 while (remaining > 0) {
                     val count = minOf(block.size, remaining)
@@ -100,7 +102,13 @@ object VoiceVideoMuxer {
                         val melodyNotes = doubleArrayOf(root * 2.0, root * 2.5, root * 3.0, root * 2.5)
                         val note = melodyNotes[((seconds / 1.5).toInt() + chord) % melodyNotes.size]
                         val pulse = kotlin.math.sin(Math.PI * beat).coerceAtLeast(0.0)
-                        val music = (
+                        while (effectIndex < effectTimes.size && seconds - effectTimes[effectIndex] > 0.30) effectIndex++
+                    val effectElapsed = if (effectIndex < effectTimes.size) seconds - effectTimes[effectIndex] else -1.0
+                    val effect = if (effectElapsed in 0.0..0.30) {
+                        val envelope = (1.0 - effectElapsed / 0.30) * (1.0 - effectElapsed / 0.30)
+                        kotlin.math.sin(twoPi * (720.0 - 1500.0 * effectElapsed) * effectElapsed) * 0.13 * envelope
+                    } else 0.0
+                    val music = (
                             kotlin.math.sin(twoPi * root * seconds) * 0.020 +
                             kotlin.math.sin(twoPi * root * 1.5 * seconds) * 0.010 +
                             kotlin.math.sin(twoPi * note * seconds) * 0.008 * pulse
@@ -108,7 +116,7 @@ object VoiceVideoMuxer {
                         for (ch in 0 until info.channels) {
                             val at = offset + ch * 2
                             val original = ((block[at + 1].toInt() shl 8) or (block[at].toInt() and 255)).toShort().toInt()
-                            val mixed = (original + music * 32767.0).toInt().coerceIn(-32768, 32767)
+                            val mixed = (original + (music + effect) * 32767.0).toInt().coerceIn(-32768, 32767)
                             block[at] = (mixed and 255).toByte()
                             block[at + 1] = ((mixed shr 8) and 255).toByte()
                         }
