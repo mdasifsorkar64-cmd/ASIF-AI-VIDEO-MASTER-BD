@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) {
             VideoMasterApp(
-                onExport = { plan, photoUri -> exportVideo(plan, photoUri) },
+                onExport = { plan, photoUri, captions, captionStyle -> exportVideo(plan, photoUri, captions, captionStyle) },
                 onShare = { text ->
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
                     startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
-    private fun exportVideo(plan: String, photoUri: String?) {
+    private fun exportVideo(plan: String, photoUri: String?, captions: Boolean, captionStyle: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             Toast.makeText(this, "MP4 Export-এর জন্য Android 10 বা নতুন সংস্করণ প্রয়োজন।", Toast.LENGTH_LONG).show()
             return
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
             val voiceWav = File(cacheDir, "asif_cta_voice.wav")
             try {
                 val logoBitmap = photoUri?.let { uriText -> try { contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } }
-                LocalVideoRenderer.render(plan, silentVideo, logoBitmap) { percent ->
+                LocalVideoRenderer.render(plan, silentVideo, logoBitmap, captions, captionStyle) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
                 val narration = extractVoiceScript(plan)
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?) -> Unit) {
+private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?, Boolean, String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("2D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
@@ -182,6 +182,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
     var voice by remember { mutableStateOf("ফোনের বাংলা TTS কণ্ঠ") }
     var tab by remember { mutableStateOf("তৈরি") }
     var result by remember { mutableStateOf("") }
+    var captionsEnabled by remember { mutableStateOf(true) }
+    var captionStyle by remember { mutableStateOf("কালো ট্রান্সপারেন্ট বক্স") }
     var notice by remember { mutableStateOf("তোমার আইডিয়া লিখে শুরু করো।") }
     var profilePhotoUri by remember { mutableStateOf<String?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> profilePhotoUri = uri?.toString() }
@@ -234,21 +236,27 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                 }
             }
             "আমার প্ল্যান" -> {
-                SectionCard("তোমার ভিডিওর স্টোরিবোর্ড", "পরিকল্পনা কপি বা শেয়ার করতে পারো।") {
+                SectionCard("তোমার ভিডিওর স্টোরিবোর্ড", "সংলাপ বদলাও, ক্যাপশন সাজাও, তারপর ভিডিও তৈরি করো।") {
                     if (fullPlan.isBlank()) {
                         Text("এখনো কোনো পরিকল্পনা তৈরি হয়নি।", color = Muted)
                         Button(onClick = { tab = "তৈরি" }) { Text("ভিডিও তৈরি শুরু") }
                     } else {
-                        Text(fullPlan, color = Color.White, fontSize = 13.sp)
+                        Text("ভিডিও এডিট", color = Gold, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = result, onValueChange = { result = it }, modifier = Modifier.fillMaxWidth(), minLines = 8, maxLines = 16, label = { Text("সংলাপ ও গল্প সম্পাদনা") })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = captionsEnabled, onCheckedChange = { captionsEnabled = it })
+                            Text("ভিডিওতে বাংলা ক্যাপশন দেখাও", color = Color.White, fontSize = 13.sp)
+                        }
+                        ChoiceGroup("ক্যাপশনের ডিজাইন", listOf("কালো ট্রান্সপারেন্ট বক্স", "হলুদ বক্স", "সাদা লেখা"), captionStyle) { captionStyle = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(fullPlan)); notice = "প্ল্যান কপি হয়েছে।" }) { Icon(Icons.Default.ContentCopy, null); Text("কপি") }
                             OutlinedButton(onClick = { onSpeak(fullPlan); notice = "ফোনের বাংলা TTS ভয়েস দিয়ে প্ল্যান পড়ার চেষ্টা করা হচ্ছে।" }) { Icon(Icons.Default.VolumeUp, null); Text("শুনুন") }
                             Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
                         }
-                        Button(onClick = { onExport(fullPlan, profilePhotoUri) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = { onExport(result, profilePhotoUri, captionsEnabled, captionStyle) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Movie, null); Spacer(Modifier.width(8.dp)); Text("MP4 কার্টুন ভিডিও তৈরি ও Gallery-তে সেভ")
                         }
-                        Text("ভিডিওতে কোনো ক্যাপশন বা দৃশ্যের লেখা থাকবে না; নির্বাচিত ছবি দিয়ে কোণায় ছোট চ্যানেল লোগো বসবে। থাম্বনেল আলাদা JPG হিসেবে সেভ হবে।", color = Muted, fontSize = 11.sp)
+                        Text("সংলাপ সম্পাদনা, ক্যাপশন চালু/বন্ধ ও ক্যাপশনের ডিজাইন বেছে নিয়ে MP4 তৈরি করো।", color = Muted, fontSize = 11.sp)
                     }
                 }
                 SectionCard("ভিডিও তৈরির তথ্য", "ফোনেই 2D অ্যানিমেশন ও বাংলা ভয়েস তৈরি হয়।") {
@@ -270,7 +278,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
                 SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
-                    Text("সম্পূর্ণ ফ্রি অন-ডিভাইস 2D অ্যানিমেশন; প্রায় ৫০ সেকেন্ডের MP4, বাংলা TTS ভয়েস ও আলাদা JPG থাম্বনেল। ভিডিওতে ক্যাপশন থাকবে না, শুধু ছোট চ্যানেল লোগো থাকবে। এটি জেনারেটিভ AI 3D নয় এবং নিখুঁত phoneme-level lip-sync নয়।", color = Muted)
+                    Text("সম্পূর্ণ ফ্রি অন-ডিভাইস 2D অ্যানিমেশন; প্রায় ৫০ সেকেন্ডের MP4, বাংলা TTS ভয়েস ও আলাদা JPG থাম্বনেল। ভিডিওতে বাংলা ক্যাপশন, ছোট চ্যানেল লোগো এবং আলাদা থাম্বনেল থাকবে। এটি জেনারেটিভ AI 3D নয় এবং নিখুঁত phoneme-level lip-sync নয়।", color = Muted)
                 }
             }
         }
