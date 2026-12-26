@@ -186,7 +186,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
     val projectPrefs = remember { context.getSharedPreferences("asif_video_projects", android.content.Context.MODE_PRIVATE) }
     var prompt by remember { mutableStateOf(projectPrefs.getString("last_prompt", "") ?: "") }
     var style by remember { mutableStateOf("2D কার্টুন") }
-    var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
+    var length by remember { mutableStateOf("গল্প অনুযায়ী · নির্দিষ্ট সময়সীমা নেই") }
     var mood by remember { mutableStateOf("মজার") }
     var language by remember { mutableStateOf("বাংলা") }
     var voice by remember { mutableStateOf("ফোনের বাংলা TTS কণ্ঠ") }
@@ -219,7 +219,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
         }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("তোমার গল্প, তোমার কার্টুন!", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("একটি আইডিয়া দাও—বাংলা কার্টুন ভিডিও ও থাম্বনেল তৈরি করো।", color = Muted, fontSize = 13.sp)
+            Text("গল্প অনুযায়ী পূর্ণ দৈর্ঘ্যের বাংলা কার্টুন ভিডিও ও থাম্বনেল তৈরি করো।", color = Muted, fontSize = 13.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("তৈরি", "আমার প্ল্যান", "সেটিংস").forEach { item ->
@@ -235,7 +235,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                 SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
                     ChoiceGroup("কার্টুন স্টাইল", listOf("2D কার্টুন"), style) { style = it }
                     ChoiceGroup("ভিডিওর মুড", listOf("মজার", "শিক্ষামূলক", "অ্যাডভেঞ্চার", "পারিবারিক"), mood) { mood = it }
-                    ChoiceGroup("দৈর্ঘ্য", listOf("প্রায় ৫০ সেকেন্ড (ফ্রি সংস্করণ)"), length) { length = it }
+                    ChoiceGroup("ভিডিওর দৈর্ঘ্য", listOf("গল্প অনুযায়ী · নির্দিষ্ট সময়সীমা নেই"), length) { length = it }
+                    Text("গল্পের সব সংলাপ ও দৃশ্য শেষ না হওয়া পর্যন্ত ভিডিও চলবে। ১০ বা ৫০ সেকেন্ডে কেটে দেওয়া হবে না।", color = Gold, fontSize = 12.sp)
                 }
                 SectionCard("৩ · ভাষা ও ভয়েস", "ফোনে বাংলা Text-to-Speech ভয়েস থাকলে ভিডিওতে বাংলা বর্ণনা যোগ হবে।") {
                     ChoiceGroup("ভাষা", listOf("বাংলা"), language) { language = it }
