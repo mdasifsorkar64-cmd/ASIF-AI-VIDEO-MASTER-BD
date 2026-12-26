@@ -195,7 +195,8 @@ class MainActivity : ComponentActivity() {
                 segmentAmplitudes.add(VoiceVideoMuxer.wavAmplitudeEnvelope(segment))
             }
             VoiceVideoMuxer.concatenateWavs(segments, rawSpeech)
-            VoiceVideoMuxer.mixWithGeneratedMusic(rawSpeech, output)
+            val effectStarts = segmentDurations.dropLast(1).runningFold(0L) { elapsed, duration -> elapsed + duration }.dropLast(1)
+            VoiceVideoMuxer.mixWithGeneratedMusic(rawSpeech, output, effectStarts)
         } finally {
             engine.setPitch(1.0f)
             engine.setSpeechRate(1.0f)
