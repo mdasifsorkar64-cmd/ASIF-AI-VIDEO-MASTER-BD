@@ -146,21 +146,21 @@ object VoiceVideoMuxer {
             muxer.start()
             v.selectTrack(vt); a.selectTrack(at)
             copySamples(v, muxer, outV)
-            copySamples(a, muxer, outA)
+            copySamples(a, muxer, outA, 15_000_000L)
         } finally {
             try { muxer.stop() } catch (_: Exception) {}
             muxer.release(); v.release(); a.release()
         }
     }
 
-    private fun copySamples(extractor: MediaExtractor, muxer: MediaMuxer, track: Int) {
+    private fun copySamples(extractor: MediaExtractor, muxer: MediaMuxer, track: Int, timestampOffsetUs: Long = 0L) {
         val buffer = ByteBuffer.allocate(1024 * 1024)
         val info = MediaCodec.BufferInfo()
         while (true) {
             buffer.clear()
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) break
-            info.set(0, size, extractor.sampleTime, extractor.sampleFlags)
+            info.set(0, size, extractor.sampleTime + timestampOffsetUs, extractor.sampleFlags)
             muxer.writeSampleData(track, buffer, info)
             extractor.advance()
         }
