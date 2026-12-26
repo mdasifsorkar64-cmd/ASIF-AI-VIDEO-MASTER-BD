@@ -122,6 +122,12 @@ object VoiceVideoMuxer {
         }
     }
 
+    fun wavDurationMs(file: File): Long {
+        val info = readWav(file)
+        val bytesPerSecond = info.sampleRate.toLong() * info.channels * (info.bits / 8)
+        return if (bytesPerSecond <= 0L) 0L else info.pcmSize.toLong() * 1000L / bytesPerSecond
+    }
+
     private data class Wav(val pcmOffset: Long, val pcmSize: Int, val sampleRate: Int, val channels: Int, val bits: Int)
 
     private fun readWav(file: File): Wav {
