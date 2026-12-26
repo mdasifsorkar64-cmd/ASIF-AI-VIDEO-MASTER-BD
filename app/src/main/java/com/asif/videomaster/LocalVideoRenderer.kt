@@ -180,7 +180,7 @@ object LocalVideoRenderer {
             listOf("স্কুল", "শিক্ষক", "ক্লাস", "ছাত্র").any { sceneText.contains(it) } -> drawSchool(canvas)
             listOf("মাঠ", "কৃষি", "ধান", "ফসল", "গ্রাম").any { sceneText.contains(it) } -> drawField(canvas, frame)
             listOf("রাস্তা", "গাড়ি", "বাস", "ভ্রমণ").any { sceneText.contains(it) } -> drawRoad(canvas)
-            listOf("অফিস", "কম্পিউটার", "চাকরি", "মিটিং").any { sceneText.contains(it) } -> drawOffice(canvas)
+            listOf("অফিস", "কম্পিউটার", "চাকরি", "মিটিং").any { sceneText.contains(it) } -> drawOffice(canvas, frame)
             else -> drawVillage(canvas, frame)
         }
         val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF559B61.toInt() }
