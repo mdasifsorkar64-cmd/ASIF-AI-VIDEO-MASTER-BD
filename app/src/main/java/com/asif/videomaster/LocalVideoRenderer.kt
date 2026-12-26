@@ -18,13 +18,15 @@ import java.nio.ByteBuffer
  * It creates a simple animated title/storyboard video; it is not generative AI.
  */
 object LocalVideoRenderer {
-    private const val WIDTH = 720
-    private const val HEIGHT = 1280
+    private var WIDTH = 720
+    private var HEIGHT = 1280
     private const val FPS = 24
     private const val SCENE_SECONDS = 10
     private const val MIME = "video/avc"
 
-    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, progress: (Int) -> Unit) {
+    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", progress: (Int) -> Unit) {
+        WIDTH = if (aspectRatio == "16:9") 1280 else 720
+        HEIGHT = if (aspectRatio == "16:9") 720 else 1280
         val codec = MediaCodec.createEncoderByType(MIME)
         var muxer: MediaMuxer? = null
         var inputSurface: Surface? = null
@@ -58,18 +60,19 @@ object LocalVideoRenderer {
                     .firstOrNull { it.isNotBlank() && !it.startsWith("মান যাচাই") && !it.startsWith("ভিডিওর ভয়েস") && !it.startsWith("✓") }
                 if (dialogue == null) null else heading to dialogue
             }
-            val scenes = if (parsedScenes.size >= 5) parsedScenes.take(5) else fallbackScenes
+            val scenes = if (parsedScenes.isNotEmpty()) parsedScenes else fallbackScenes
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = AndroidColor.WHITE
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
-            val totalFrames = scenes.size * SCENE_SECONDS * FPS
+            val sceneFrames = scenes.map { scene -> ((scene.second.substringAfter(":", scene.second).length / 7.5f).toInt().coerceIn(4, 14) * FPS) }
+            val totalFrames = sceneFrames.sum().coerceAtLeast(FPS * 4)
             val storyTitle = plan.lineSequence().firstOrNull { it.startsWith("গল্পের বিষয়:") }
                 ?.substringAfter(":")?.trim().orEmpty().ifBlank { "একটি মজার বাংলা কার্টুন গল্প" }
             var frame = 0
             scenes.forEachIndexed { sceneIndex, scene ->
-                repeat(SCENE_SECONDS * FPS) { localFrame ->
+                repeat(sceneFrames[sceneIndex]) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
                         drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, logoBitmap, captionsEnabled, captionStyle)
