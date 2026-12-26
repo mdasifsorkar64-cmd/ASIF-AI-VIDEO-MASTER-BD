@@ -219,7 +219,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                 SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
                     ChoiceGroup("কার্টুন স্টাইল", listOf("3D কার্টুন", "2D কার্টুন", "Anime"), style) { style = it }
                     ChoiceGroup("ভিডিওর মুড", listOf("মজার", "শিক্ষামূলক", "অ্যাডভেঞ্চার", "পারিবারিক"), mood) { mood = it }
-                    ChoiceGroup("দৈর্ঘ্য", listOf("৩০–৬০ সেকেন্ড", "৬০–৯০ সেকেন্ড", "২–৩ মিনিট"), length) { length = it }
+                    ChoiceGroup("দৈর্ঘ্য", listOf("প্রায় ৫০ সেকেন্ড (ফ্রি সংস্করণ)"), length) { length = it }
                 }
                 SectionCard("৩ · ভাষা ও ভয়েস", "ফোনে বাংলা Text-to-Speech সমর্থিত থাকলে প্ল্যান শুনতে পারবে।") {
                     ChoiceGroup("ভাষা", listOf("বাংলা", "বাংলা + English"), language) { language = it }
@@ -362,7 +362,7 @@ $sceneFive
 মান যাচাই:
 ✓ পাঁচটি ধারাবাহিক দৃশ্য
 ✓ একই দুই কার্টুন চরিত্র ও পোশাক
-✓ বাংলা সংলাপ/ক্যাপশন
+✓ বাংলা ভয়েস সংলাপ
 ✓ Shorts-এর 9:16 অনুপাত
 ✓ প্রকাশের আগে Preview
 
