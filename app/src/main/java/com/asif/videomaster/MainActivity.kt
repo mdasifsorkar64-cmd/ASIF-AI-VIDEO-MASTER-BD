@@ -93,9 +93,10 @@ class MainActivity : ComponentActivity() {
                 LocalVideoRenderer.render(plan, silentVideo, logoBitmap) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
+                val narration = extractVoiceScript(plan)
                 val cta = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
                 if (!ttsReady || !banglaAvailable) throw IllegalStateException("ফোনে বাংলা Text-to-Speech ভয়েস ইনস্টল করুন: Settings → Text-to-Speech output → বাংলা।")
-                synthesizeCta(voiceWav, cta)
+                synthesizeCta(voiceWav, "$narration $cta")
                 VoiceVideoMuxer.merge(silentVideo, voiceWav, voicedVideo)
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, "ASIF_AI_Cartoon_" + System.currentTimeMillis() + ".mp4")
@@ -132,6 +133,15 @@ class MainActivity : ComponentActivity() {
                 voiceWav.delete()
             }
         }
+    }
+
+    private fun extractVoiceScript(plan: String): String {
+        val section = plan.substringAfter("ভিডিওর ভয়েস স্ক্রিপ্ট:", "")
+            .substringBefore("মান যাচাই:")
+        val lines = section.lineSequence().map { it.trim() }
+            .filter { it.isNotBlank() && !it.startsWith("দৃশ্য") }
+            .toList()
+        return lines.joinToString(" ").ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
     }
 
     private fun synthesizeCta(output: File, text: String) {
