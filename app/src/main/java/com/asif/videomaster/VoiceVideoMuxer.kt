@@ -37,7 +37,7 @@ object VoiceVideoMuxer {
             }
             fun leShort(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
             ascii("RIFF"); leInt(36L + dataSize); ascii("WAVE")
-            ascii("fmt "); leInt(16); leShort(1); leShort(first.channels)
+            ascii("fmt "); leInt(16L); leShort(1); leShort(first.channels)
             leInt(first.sampleRate.toLong()); leInt(first.sampleRate.toLong() * first.channels * 2)
             leShort(first.channels * 2); leShort(16); ascii("data"); leInt(dataSize)
             parts.forEach { (file, wav) ->
