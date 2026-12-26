@@ -6,6 +6,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.view.Surface
 import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
@@ -23,7 +24,7 @@ object LocalVideoRenderer {
     private const val SCENE_SECONDS = 4
     private const val MIME = "video/avc"
 
-    fun render(plan: String, output: File, progress: (Int) -> Unit) {
+    fun render(plan: String, output: File, logoBitmap: Bitmap?, progress: (Int) -> Unit) {
         val codec = MediaCodec.createEncoderByType(MIME)
         var muxer: MediaMuxer? = null
         var inputSurface: Surface? = null
@@ -69,7 +70,7 @@ object LocalVideoRenderer {
                 repeat(SCENE_SECONDS * FPS) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
-                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame)
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, logoBitmap)
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }
@@ -92,7 +93,7 @@ object LocalVideoRenderer {
     }
 
     // Clean animation-only frames: absolutely no text, captions, logos, labels or watermarks.
-    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int) {
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, logoBitmap: Bitmap?) {
         val palettes = arrayOf(
             intArrayOf(0xFF78C7F2.toInt(), 0xFFDAF3FF.toInt()),
             intArrayOf(0xFFFFC6A5.toInt(), 0xFFFFE8B8.toInt()),
@@ -126,6 +127,40 @@ object LocalVideoRenderer {
         val walk = (kotlin.math.sin(frame * 0.12) * 12f).toFloat()
         drawCharacter(canvas, WIDTH * 0.34f + walk, 545f + bob, 0xFFFFC857.toInt(), frame, index % 2 == 0)
         drawCharacter(canvas, WIDTH * 0.67f - walk, 545f - bob, 0xFF80D8FF.toInt(), frame + 12, index % 2 != 0)
+        drawChannelLogo(canvas, logoBitmap)
+    }
+
+    private fun drawChannelLogo(canvas: Canvas, photo: Bitmap?) {
+        val left = 22f
+        val top = 22f
+        val width = 250f
+        val height = 82f
+        val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC101827.toInt() }
+        canvas.drawRoundRect(left, top, left + width, top + height, 24f, 24f, panel)
+        val cx = left + 42f
+        val cy = top + 41f
+        val circle = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (photo != null && !photo.isRecycled) {
+            val save = canvas.save()
+            val path = android.graphics.Path().apply { addCircle(cx, cy, 30f, android.graphics.Path.Direction.CW) }
+            canvas.clipPath(path)
+            val src = android.graphics.Rect(0, 0, photo.width, photo.height)
+            val dst = android.graphics.RectF(cx - 30f, cy - 30f, cx + 30f, cy + 30f)
+            canvas.drawBitmap(photo, src, dst, circle)
+            canvas.restoreToCount(save)
+        } else {
+            circle.color = 0xFFFFC857.toInt()
+            canvas.drawCircle(cx, cy, 30f, circle)
+            circle.color = 0xFF101827.toInt()
+            circle.textSize = 22f
+            circle.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText("AS", cx, cy + 8f, circle.apply { textAlign = Paint.Align.CENTER })
+        }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; textSize = 17f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
+        canvas.drawText("ASIF AI VIDEO", left + 82f, top + 36f, label)
+        label.textSize = 12f
+        label.color = 0xFFFFC857.toInt()
+        canvas.drawText("MASTER BD", left + 82f, top + 57f, label)
     }
 
     private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, wave: Boolean) {
