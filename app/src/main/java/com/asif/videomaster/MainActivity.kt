@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?, Boolean, String, String) -> Unit) {
     val context = LocalContext.current
-    val projectPrefs = remember { context.getSharedPreferences("asif_video_projects", MODE_PRIVATE) }
+    val projectPrefs = remember { context.getSharedPreferences("asif_video_projects", android.content.Context.MODE_PRIVATE) }
     var prompt by remember { mutableStateOf(projectPrefs.getString("last_prompt", "") ?: "") }
     var style by remember { mutableStateOf("2D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
