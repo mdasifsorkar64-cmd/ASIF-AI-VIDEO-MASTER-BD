@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) {
             VideoMasterApp(
-                onExport = { plan, photoUri, captions, captionStyle -> exportVideo(plan, photoUri, captions, captionStyle) },
+                onExport = { plan, photoUri, captions, captionStyle, aspectRatio -> exportVideo(plan, photoUri, captions, captionStyle, aspectRatio) },
                 onShare = { text ->
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
                     startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
-    private fun exportVideo(plan: String, photoUri: String?, captions: Boolean, captionStyle: String) {
+    private fun exportVideo(plan: String, photoUri: String?, captions: Boolean, captionStyle: String, aspectRatio: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             Toast.makeText(this, "MP4 Export-এর জন্য Android 10 বা নতুন সংস্করণ প্রয়োজন।", Toast.LENGTH_LONG).show()
             return
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
             val voiceWav = File(cacheDir, "asif_cta_voice.wav")
             try {
                 val logoBitmap = photoUri?.let { uriText -> try { contentResolver.openInputStream(Uri.parse(uriText))?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } }
-                LocalVideoRenderer.render(plan, silentVideo, logoBitmap, captions, captionStyle) { percent ->
+                LocalVideoRenderer.render(plan, silentVideo, logoBitmap, captions, captionStyle, aspectRatio) { percent ->
                     if (percent == 100) runOnUiThread { Toast.makeText(this, "ভিডিও তৈরি সম্পন্ন—Gallery-তে সেভ হচ্ছে।", Toast.LENGTH_SHORT).show() }
                 }
                 val narration = extractVoiceScript(plan)
@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?, Boolean, String) -> Unit) {
+private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?, Boolean, String, String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("2D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
@@ -191,6 +191,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
     var result by remember { mutableStateOf("") }
     var captionsEnabled by remember { mutableStateOf(true) }
     var captionStyle by remember { mutableStateOf("কালো ট্রান্সপারেন্ট বক্স") }
+    var aspectRatio by remember { mutableStateOf("9:16") }
     var notice by remember { mutableStateOf("তোমার আইডিয়া লিখে শুরু করো।") }
     var profilePhotoUri by remember { mutableStateOf<String?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> profilePhotoUri = uri?.toString() }
@@ -255,12 +256,14 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                             Text("ভিডিওতে বাংলা ক্যাপশন দেখাও", color = Color.White, fontSize = 13.sp)
                         }
                         ChoiceGroup("ক্যাপশনের ডিজাইন", listOf("কালো ট্রান্সপারেন্ট বক্স", "হলুদ বক্স", "সাদা লেখা"), captionStyle) { captionStyle = it }
+                        ChoiceGroup("ভিডিওর অনুপাত", listOf("9:16", "16:9"), aspectRatio) { aspectRatio = it }
+                        Text(if (aspectRatio == "9:16") "YouTube Shorts · Portrait" else "YouTube সাধারণ ভিডিও · Landscape", color = Gold, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(fullPlan)); notice = "প্ল্যান কপি হয়েছে।" }) { Icon(Icons.Default.ContentCopy, null); Text("কপি") }
                             OutlinedButton(onClick = { onSpeak(fullPlan); notice = "ফোনের বাংলা TTS ভয়েস দিয়ে প্ল্যান পড়ার চেষ্টা করা হচ্ছে।" }) { Icon(Icons.Default.VolumeUp, null); Text("শুনুন") }
                             Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
                         }
-                        Button(onClick = { onExport(result, profilePhotoUri, captionsEnabled, captionStyle) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = { onExport(result, profilePhotoUri, captionsEnabled, captionStyle, aspectRatio) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Movie, null); Spacer(Modifier.width(8.dp)); Text("MP4 কার্টুন ভিডিও তৈরি ও Gallery-তে সেভ")
                         }
                         Text("সংলাপ সম্পাদনা, ক্যাপশন চালু/বন্ধ ও ক্যাপশনের ডিজাইন বেছে নিয়ে MP4 তৈরি করো।", color = Muted, fontSize = 11.sp)
@@ -273,7 +276,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
             }
             else -> {
                 SectionCard("অ্যাপ সেটিংস", "প্রাথমিক সংস্করণ") {
-                    SettingLine("ভিডিও ফরম্যাট", "9:16 YouTube Shorts")
+                    SettingLine("ভিডিও ফরম্যাট", "9:16 Shorts / 16:9 Landscape")
                     SettingLine("ভিডিও রেজোলিউশন", "720 × 1280 · 9:16")
                     SettingLine("ব্র্যান্ডিং", "ASIF AI VIDEO MASTER BD")
                     OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
