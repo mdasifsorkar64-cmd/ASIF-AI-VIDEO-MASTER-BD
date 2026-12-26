@@ -372,7 +372,7 @@ private fun makePlan(prompt: String, style: String, mood: String, length: String
     val headings = listOf("গল্পের শুরু", "ঘটনার অগ্রগতি", "নতুন দৃশ্য", "গল্পের মোড়", "সমাধান")
     val sceneBlocks = sentences.mapIndexed { index, sentence ->
         val speaker = speakers[index % speakers.size]
-        "দৃশ্য ${index + 1} — ${headings[index % headings.size]}\\n$speaker: $sentence"
+        "দৃশ্য ${index + 1} — ${headings[index % headings.size]}" + System.lineSeparator() + "$speaker: $sentence"
     }
     val sceneText = sceneBlocks.joinToString("\\n\\n")
     val voiceText = sentences.mapIndexed { index, sentence -> "${speakers[index % speakers.size]}: $sentence" }.joinToString("\\n")
