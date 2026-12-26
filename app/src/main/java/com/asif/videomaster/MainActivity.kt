@@ -136,12 +136,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun extractVoiceScript(plan: String): String {
-        val section = plan.substringAfter("ভিডিওর ভয়েস স্ক্রিপ্ট:", "")
-            .substringBefore("মান যাচাই:")
-        val lines = section.lineSequence().map { it.trim() }
-            .filter { it.isNotBlank() && !it.startsWith("দৃশ্য") }
-            .toList()
-        return lines.joinToString(" ") { it.replace(Regex("^(রহিম|করিম):\\s*"), "") }.ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
+        val allLines = plan.lineSequence().map { it.trim() }.toList()
+        val sceneLines = allLines.indices.filter { allLines[it].startsWith("দৃশ্য") }.mapNotNull { i ->
+            val end = (i + 1 until allLines.size).firstOrNull { allLines[it].startsWith("দৃশ্য") } ?: allLines.size
+            (i + 1 until end).map { allLines[it] }.firstOrNull {
+                it.isNotBlank() && !it.startsWith("মান যাচাই") && !it.startsWith("ভিডিওর ভয়েস") && !it.startsWith("✓")
+            }
+        }
+        val source = if (sceneLines.isNotEmpty()) sceneLines else {
+            val section = plan.substringAfter("ভিডিওর ভয়েস স্ক্রিপ্ট:", "").substringBefore("মান যাচাই:")
+            section.lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("দৃশ্য") }.toList()
+        }
+        return source.joinToString(" ") { it.replace(Regex("^(রহিম|করিম):\\s*"), "") }
+            .ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
     }
 
     private fun synthesizeCta(output: File, text: String) {
