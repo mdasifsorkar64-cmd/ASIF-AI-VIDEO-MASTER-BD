@@ -2,6 +2,9 @@ package com.asif.videomaster
 
 import android.content.Intent
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -30,17 +33,47 @@ private val CardNavy = Color(0xFF171F36)
 private val Muted = Color(0xFFADB8D0)
 
 class MainActivity : ComponentActivity() {
+    private var banglaTts: TextToSpeech? = null
+    private var ttsReady = false
+    private var banglaAvailable = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) { VideoMasterApp { text ->
-            val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-            startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
-        } } }
+        banglaTts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                val result = banglaTts?.setLanguage(Locale("bn", "BD"))
+                banglaAvailable = result != TextToSpeech.LANG_MISSING_DATA &&
+                    result != TextToSpeech.LANG_NOT_SUPPORTED && result != null && result >= 0
+            }
+        }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Color(0xFF80D8FF), background = Navy, surface = CardNavy)) {
+            VideoMasterApp(
+                onShare = { text ->
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+                    startActivity(Intent.createChooser(send, "ভিডিওর পরিকল্পনা শেয়ার করো"))
+                },
+                onSpeak = { text ->
+                    when {
+                        !ttsReady -> Toast.makeText(this, "ফোনের Text-to-Speech ইঞ্জিন প্রস্তুত হয়নি।", Toast.LENGTH_LONG).show()
+                        !banglaAvailable -> Toast.makeText(this, "ফোনে বাংলা Text-to-Speech ভয়েস/ভাষা ডেটা নেই। Settings থেকে বাংলা ভয়েস ইনস্টল করো।", Toast.LENGTH_LONG).show()
+                        else -> banglaTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "asif_video_plan")
+                    }
+                }
+            )
+        } }
+    }
+
+    override fun onDestroy() {
+        banglaTts?.stop()
+        banglaTts?.shutdown()
+        banglaTts = null
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun VideoMasterApp(onShare: (String) -> Unit) {
+private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("3D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
@@ -105,14 +138,15 @@ private fun VideoMasterApp(onShare: (String) -> Unit) {
                         Button(onClick = { tab = "তৈরি" }) { Text("ভিডিও তৈরি শুরু") }
                     } else {
                         Text(fullPlan, color = Color.White, fontSize = 13.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(fullPlan)); notice = "প্ল্যান কপি হয়েছে।" }) { Icon(Icons.Default.ContentCopy, null); Text("কপি") }
+                            OutlinedButton(onClick = { onSpeak(fullPlan); notice = "ফোনের বাংলা TTS ভয়েস দিয়ে প্ল্যান পড়ার চেষ্টা করা হচ্ছে।" }) { Icon(Icons.Default.VolumeUp, null); Text("শুনুন") }
                             Button(onClick = { onShare(fullPlan) }) { Icon(Icons.Default.Share, null); Text("শেয়ার") }
                         }
                     }
                 }
                 SectionCard("পরবর্তী ধাপ", "এটি এখন পরিকল্পনা/স্টোরিবোর্ড।") {
-                    Text("বাস্তব AI ভিডিও, চরিত্রের ছবি, বাংলা ভয়েস, lip-sync ও MP4 export চালু করতে নিরাপদ AI সার্ভার এবং অনুমোদিত provider API সংযোগ প্রয়োজন।", color = Muted)
+                    Text("এই সংস্করণে প্ল্যান ফোনের নিজস্ব Text-to-Speech ইঞ্জিন দিয়ে শোনার সুবিধা যোগ হয়েছে। বাংলা ভয়েস ফোনে ইনস্টল থাকা ও সমর্থিত হওয়ার ওপর ফল নির্ভর করবে।", color = Muted)
                     Text("প্রকাশের আগে ভিডিও preview ও তোমার অনুমতি বাধ্যতামূলক থাকবে।", color = Gold, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -125,7 +159,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit) {
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
                 SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
-                    Text("AI ভিডিও জেনারেশন সার্ভিসে দৈনিক/মাসিক ক্রেডিট বা খরচ থাকতে পারে। এই প্রাথমিক APK একা বাস্তব AI ভিডিও তৈরি করে না।", color = Muted)
+                    Text("কোনো পেইড API বা সাবস্ক্রিপশন ব্যবহার করা হচ্ছে না। এই সংস্করণ এখনো স্বয়ংক্রিয় কার্টুন অ্যানিমেশন বা MP4 ভিডিও রেন্ডার করে না; সেগুলো পরের ধাপ।", color = Muted)
                 }
             }
         }
