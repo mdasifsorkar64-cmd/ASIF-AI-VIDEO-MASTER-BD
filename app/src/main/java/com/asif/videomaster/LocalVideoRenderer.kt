@@ -23,7 +23,7 @@ object LocalVideoRenderer {
     private const val FPS = 24
     private const val MIME = "video/avc"
 
-    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", sceneDurationsMs: List<Long> = emptyList(), ctaDurationMs: Long = 0L, progress: (Int) -> Unit) {
+    fun render(plan: String, output: File, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String, aspectRatio: String = "9:16", sceneDurationsMs: List<Long> = emptyList(), ctaDurationMs: Long = 0L, sceneAmplitudes: List<List<Float>> = emptyList(), progress: (Int) -> Unit) {
         WIDTH = if (aspectRatio == "16:9") 1280 else 720
         HEIGHT = if (aspectRatio == "16:9") 720 else 1280
         val codec = MediaCodec.createEncoderByType(MIME)
@@ -81,7 +81,7 @@ object LocalVideoRenderer {
                 repeat(sceneFrames[sceneIndex]) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
-                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, sceneFrames[sceneIndex], logoBitmap, captionsEnabled, captionStyle)
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame, sceneFrames[sceneIndex], sceneAmplitudes.getOrNull(sceneIndex)?.getOrNull(localFrame) ?: 0.0f, logoBitmap, captionsEnabled, captionStyle)
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }
@@ -148,12 +148,12 @@ object LocalVideoRenderer {
     }
 
     // Story environments with full-body characters and optional dialogue captions.
-    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, sceneFrameCount: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int, sceneFrameCount: Int, voiceLevel: Float, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         canvas.save()
         val bg = Paint().apply { color = AndroidColor.BLACK }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
         if (WIDTH > HEIGHT) {
-            drawLandscapeScene(canvas, index, heading, line, frame, sceneFrameCount, logoBitmap, captionsEnabled, captionStyle)
+            drawLandscapeScene(canvas, index, heading, line, frame, sceneFrameCount, voiceLevel, logoBitmap, captionsEnabled, captionStyle)
             canvas.restore()
             return
         }
@@ -197,8 +197,8 @@ object LocalVideoRenderer {
         }
         val words = line.substringAfter(":", line).trim()
         val isSpeaking = frame < sceneFrameCount
-        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking, speaker == 0 && isSpeaking)
-        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking, speaker == 1 && isSpeaking)
+        drawCharacter(canvas, 245f + step, 475f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && isSpeaking && voiceLevel > 0.045f, speaker == 0 && isSpeaking)
+        drawCharacter(canvas, 490f - step, 475f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && isSpeaking && voiceLevel > 0.045f, speaker == 1 && isSpeaking)
         drawChannelLogo(canvas, logoBitmap)
         if (captionsEnabled) drawDialogueCaption(canvas, line, captionStyle)
         canvas.restore()
@@ -240,7 +240,7 @@ object LocalVideoRenderer {
         shown.forEachIndexed { i, value -> canvas.drawText(value, 360f, top + 43f + i * lineHeight, textPaint) }
     }
 
-    private fun drawLandscapeScene(canvas: Canvas, index: Int, heading: String, line: String, frame: Int, sceneFrameCount: Int, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
+    private fun drawLandscapeScene(canvas: Canvas, index: Int, heading: String, line: String, frame: Int, sceneFrameCount: Int, voiceLevel: Float, logoBitmap: Bitmap?, captionsEnabled: Boolean, captionStyle: String) {
         val sceneText = (heading + " " + line).lowercase()
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (index % 2 == 0) 0xFF8CCFF0.toInt() else 0xFFFFC58E.toInt() }
         canvas.drawRect(0f, 0f, 1280f, 720f, sky)
@@ -286,11 +286,11 @@ object LocalVideoRenderer {
         val talking = frame < sceneFrameCount
         canvas.save()
         canvas.scale(0.78f, 0.78f, 420f + step, 160f + bob)
-        drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking, speaker == 0 && talking)
+        drawCharacter(canvas, 420f + step, 160f + bob, 0xFFFFC857.toInt(), frame, speaker == 0 && talking && voiceLevel > 0.045f, speaker == 0 && talking)
         canvas.restore()
         canvas.save()
         canvas.scale(0.78f, 0.78f, 850f - step, 160f - bob)
-        drawCharacter(canvas, 850f - step, 160f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && talking, speaker == 1 && talking)
+        drawCharacter(canvas, 850f - step, 160f - bob, 0xFF55BDEB.toInt(), frame + 17, speaker == 1 && talking && voiceLevel > 0.045f, speaker == 1 && talking)
         canvas.restore()
         drawChannelLogo(canvas, logoBitmap)
         if (captionsEnabled) {
@@ -411,7 +411,7 @@ object LocalVideoRenderer {
             canvas.drawCircle(x-19f,y-9f,6f,p); canvas.drawCircle(x+19f,y-9f,6f,p)
         }
         p.color=0xFF8D3434.toInt()
-        if(speaking && frame%8<5) canvas.drawOval(x-12f,y+15f,x+12f,y+39f,p)
+        if(speaking) canvas.drawOval(x-12f,y+15f,x+12f,y+39f,p)
         else { p.style=Paint.Style.STROKE; p.strokeWidth=4f; canvas.drawArc(x-19f,y+12f,x+19f,y+39f,8f,164f,false,p); p.style=Paint.Style.FILL }
         // Neck, torso, arms, legs and shoes.
         p.color=skin; canvas.drawRect(x-13f,y+48f,x+13f,y+91f,p)
