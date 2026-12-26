@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -181,14 +182,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit, onExport: (String, String?, Boolean, String, String) -> Unit) {
-    var prompt by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val projectPrefs = remember { context.getSharedPreferences("asif_video_projects", MODE_PRIVATE) }
+    var prompt by remember { mutableStateOf(projectPrefs.getString("last_prompt", "") ?: "") }
     var style by remember { mutableStateOf("2D কার্টুন") }
     var length by remember { mutableStateOf("৩০–৬০ সেকেন্ড") }
     var mood by remember { mutableStateOf("মজার") }
     var language by remember { mutableStateOf("বাংলা") }
     var voice by remember { mutableStateOf("ফোনের বাংলা TTS কণ্ঠ") }
     var tab by remember { mutableStateOf("তৈরি") }
-    var result by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf(projectPrefs.getString("last_plan", "") ?: "") }
     var captionsEnabled by remember { mutableStateOf(true) }
     var captionStyle by remember { mutableStateOf("কালো ট্রান্সপারেন্ট বক্স") }
     var aspectRatio by remember { mutableStateOf("9:16") }
@@ -196,6 +199,9 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
     var profilePhotoUri by remember { mutableStateOf<String?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> profilePhotoUri = uri?.toString() }
     val clipboard = LocalClipboardManager.current
+    LaunchedEffect(result, prompt) {
+        projectPrefs.edit().putString("last_plan", result).putString("last_prompt", prompt).apply()
+    }
 
     val sample = "গ্রামের বাজারে দুই বন্ধুর হাস্যকর ভুল বোঝাবুঝি"
     val fullPlan = if (result.isBlank()) "" else result
@@ -245,11 +251,20 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
             }
             "আমার প্ল্যান" -> {
                 SectionCard("তোমার ভিডিওর স্টোরিবোর্ড", "সংলাপ বদলাও, ক্যাপশন সাজাও, তারপর ভিডিও তৈরি করো।") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("সর্বশেষ প্রজেক্ট", color = Gold, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = {
+                            val saved = projectPrefs.getString("last_plan", "").orEmpty()
+                            if (saved.isNotBlank()) { result = saved; prompt = projectPrefs.getString("last_prompt", "").orEmpty(); notice = "আগের সংরক্ষিত প্রজেক্ট খুলেছে।" }
+                            else notice = "এখনো কোনো সংরক্ষিত প্রজেক্ট নেই।"
+                        }) { Icon(Icons.Default.FolderOpen, null); Text("আগের প্রজেক্ট খুলুন") }
+                    }
                     if (fullPlan.isBlank()) {
                         Text("এখনো কোনো পরিকল্পনা তৈরি হয়নি।", color = Muted)
                         Button(onClick = { tab = "তৈরি" }) { Text("ভিডিও তৈরি শুরু") }
                     } else {
                         Text("ভিডিও এডিট", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("এই প্রজেক্ট স্বয়ংক্রিয়ভাবে ফোনে সেভ হয়। অ্যাপ বন্ধ করলেও পরে আবার খুলে সম্পাদনা করতে পারবে।", color = Muted, fontSize = 11.sp)
                         OutlinedTextField(value = result, onValueChange = { result = it }, modifier = Modifier.fillMaxWidth(), minLines = 8, maxLines = 16, label = { Text("সংলাপ ও গল্প সম্পাদনা") })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = captionsEnabled, onCheckedChange = { captionsEnabled = it })
@@ -277,7 +292,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
             else -> {
                 SectionCard("অ্যাপ সেটিংস", "প্রাথমিক সংস্করণ") {
                     SettingLine("ভিডিও ফরম্যাট", "9:16 Shorts / 16:9 Landscape")
-                    SettingLine("ভিডিও রেজোলিউশন", "720 × 1280 · 9:16")
+                    SettingLine("ভিডিও রেজোলিউশন", "720×1280 Shorts / 1280×720 Landscape")
+                    SettingLine("প্রজেক্ট সংরক্ষণ", "সর্বশেষ গল্প স্বয়ংক্রিয়ভাবে সেভ")
                     SettingLine("ব্র্যান্ডিং", "ASIF AI VIDEO MASTER BD")
                     OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.AddAPhoto, null); Spacer(Modifier.width(8.dp))
@@ -288,7 +304,7 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
                     SettingLine("YouTube প্রকাশ", "শুধু অনুমোদনের পরে")
                 }
                 SectionCard("গুরুত্বপূর্ণ", "ফ্রি ব্যবহারের সীমা") {
-                    Text("সম্পূর্ণ ফ্রি অন-ডিভাইস 2D অ্যানিমেশন; প্রায় ৫০ সেকেন্ডের MP4, বাংলা TTS ভয়েস ও আলাদা JPG থাম্বনেল। ভিডিওতে বাংলা ক্যাপশন, ছোট চ্যানেল লোগো এবং আলাদা থাম্বনেল থাকবে। এটি জেনারেটিভ AI 3D নয় এবং নিখুঁত phoneme-level lip-sync নয়।", color = Muted)
+                    Text("সম্পূর্ণ ফ্রি অন-ডিভাইস 2D অ্যানিমেশন, বাংলা TTS ভয়েস, আলাদা JPG থাম্বনেল, ক্যাপশন ও ছোট চ্যানেল লোগো। সর্বশেষ প্রজেক্ট স্বয়ংক্রিয়ভাবে সেভ হয়। এটি জেনারেটিভ AI 3D নয়; আলাদা চরিত্র-কণ্ঠ ও নিখুঁত phoneme-level lip-sync এখনো সমর্থিত নয়।", color = Muted)
                 }
             }
         }
