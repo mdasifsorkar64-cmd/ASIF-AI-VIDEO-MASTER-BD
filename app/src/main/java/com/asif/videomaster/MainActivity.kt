@@ -163,18 +163,34 @@ class MainActivity : ComponentActivity() {
         val all = speech + listOf(Triple("চ্যানেল বার্তা",
             "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন.", 1.0f))
         val segments = mutableListOf<File>()
+        val rawSpeech = File(cacheDir, "asif_speech_only.wav")
+        val offlineBanglaVoices = engine.voices?.filter {
+            it.locale.language == "bn" && !it.isNetworkConnectionRequired
+        } ?: emptyList()
         try {
             all.forEachIndexed { index, item ->
                 val segment = File(cacheDir, "asif_voice_segment_$index.wav")
                 segments.add(segment)
+                // Use genuinely different installed offline Bengali voices when the phone has them.
+                // If only one is installed, retain distinct pitch/rate character styling as a fallback.
+                if (offlineBanglaVoices.size > 1) {
+                    val selected = when (item.first) {
+                        "রহিম" -> offlineBanglaVoices[0]
+                        "করিম" -> offlineBanglaVoices[1]
+                        else -> offlineBanglaVoices[0]
+                    }
+                    engine.setVoice(selected)
+                }
                 engine.setPitch(item.third)
                 engine.setSpeechRate(if (item.first == "রহিম") 0.96f else if (item.first == "করিম") 1.04f else 1.0f)
                 synthesizeSegment(engine, segment, item.second)
             }
-            VoiceVideoMuxer.concatenateWavs(segments, output)
+            VoiceVideoMuxer.concatenateWavs(segments, rawSpeech)
+            VoiceVideoMuxer.mixWithGeneratedMusic(rawSpeech, output)
         } finally {
             engine.setPitch(1.0f)
             engine.setSpeechRate(1.0f)
+            rawSpeech.delete()
             segments.forEach { it.delete() }
         }
     }
