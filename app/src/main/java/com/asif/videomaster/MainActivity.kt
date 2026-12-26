@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
         val lines = section.lineSequence().map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("দৃশ্য") }
             .toList()
-        return lines.joinToString(" ").ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
+        return lines.joinToString(" ") { it.replace(Regex("^(রহিম|করিম):\\s*"), "") }.ifBlank { "আজকের গল্পে দুই বন্ধুর মজার ঘটনা।" }
     }
 
     private fun synthesizeCta(output: File, text: String) {
@@ -322,11 +322,11 @@ private fun SettingLine(label: String, value: String) {
 private fun makePlan(prompt: String, style: String, mood: String, length: String, language: String, voice: String): String {
     val idea = prompt.ifBlank { "একটি মজার বাংলাদেশি গ্রামের গল্প" }.trim()
     val isFunny = mood == "মজার"
-    val sceneOne = if (isFunny) "এই যে! $idea — শেষটা দেখলে হাসি থামাতে পারবে না!" else "$idea — আজকের গল্পে আছে একটি চমৎকার শিক্ষা!"
-    val sceneTwo = "রহিম আর করিম গল্পের দুই বন্ধু। একজন খুব চালাক, আরেকজন একটু ভুলো মনের।"
-    val sceneThree = if (isFunny) "করিম কাজটা করতে গিয়ে উল্টো কাণ্ড ঘটিয়ে ফেলল, রহিম তো অবাক!" else "দুই বন্ধু সমস্যার সমাধান খুঁজতে একসঙ্গে এগিয়ে গেল।"
-    val sceneFour = if (isFunny) "যে জিনিসটাকে তারা ভয় পাচ্ছিল, সেটি আসলে ছিল একেবারে অন্য কিছু!" else "একটি ছোট বুদ্ধি তাদের কঠিন সমস্যার সহজ সমাধান করে দিল।"
-    val sceneFive = if (isFunny) "রহিম বলল, ‘এবার বুঝেছি!’ করিম বলল, ‘কিন্তু আমি তো কিছুই বুঝিনি!’" else "গল্পের শিক্ষা: ধৈর্য, বুদ্ধি আর বন্ধুত্ব থাকলে পথ বের হয়।"
+    val sceneOne = if (isFunny) "রহিম: এই যে বন্ধুরা! $idea — শেষটা দেখলে হাসি থামাতে পারবে না!" else "রহিম: $idea — আজকের গল্পে আছে একটি চমৎকার শিক্ষা!"
+    val sceneTwo = "করিম: আমি করিম, আর ও আমার বন্ধু রহিম। আজ আমরা একসঙ্গে নতুন কিছু করতে এসেছি!"
+    val sceneThree = if (isFunny) "করিম: আরে! কাজটা করতে গিয়ে আমি তো উল্টো কাণ্ড ঘটিয়ে ফেলেছি!" else "রহিম: ভয় পেয়ো না, আমরা দুজন মিলে সমস্যার সমাধান খুঁজে বের করব।"
+    val sceneFour = if (isFunny) "রহিম: দাঁড়াও করিম! যেটাকে আমরা ভয় পাচ্ছিলাম, সেটা তো অন্য কিছু!" else "করিম: বাহ! ছোট্ট একটা বুদ্ধিতেই কঠিন সমস্যার সহজ সমাধান হয়ে গেল।"
+    val sceneFive = if (isFunny) "করিম: এবার বুঝেছি! তবে আমি কী বুঝেছি, সেটা আবার ভুলে গেছি!" else "রহিম: মনে রেখো, ধৈর্য, বুদ্ধি আর বন্ধুত্ব থাকলে পথ বের হয়।"
     return """ASIF AI VIDEO MASTER BD · VIDEO PLAN
 
 গল্পের বিষয়: $idea
