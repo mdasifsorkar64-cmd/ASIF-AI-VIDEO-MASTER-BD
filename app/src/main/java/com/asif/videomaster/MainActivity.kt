@@ -374,8 +374,8 @@ private fun makePlan(prompt: String, style: String, mood: String, length: String
         val speaker = speakers[index % speakers.size]
         "দৃশ্য ${index + 1} — ${headings[index % headings.size]}" + System.lineSeparator() + "$speaker: $sentence"
     }
-    val sceneText = sceneBlocks.joinToString("\\n\\n")
-    val voiceText = sentences.mapIndexed { index, sentence -> "${speakers[index % speakers.size]}: $sentence" }.joinToString("\\n")
+    val sceneText = sceneBlocks.joinToString(System.lineSeparator() + System.lineSeparator())
+    val voiceText = sentences.mapIndexed { index, sentence -> "${speakers[index % speakers.size]}: $sentence" }.joinToString(System.lineSeparator())
     return """ASIF AI VIDEO MASTER BD · VIDEO PLAN
 
 গল্পের বিষয়: ${story.take(90)}
