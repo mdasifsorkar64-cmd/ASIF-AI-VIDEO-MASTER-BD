@@ -66,7 +66,9 @@ object LocalVideoRenderer {
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
             val sceneFrames = scenes.map { scene -> (kotlin.math.ceil(scene.second.substringAfter(":", scene.second).trim().length / 7.5f).toInt().coerceAtLeast(4) * FPS) }
-            val totalFrames = sceneFrames.sum().coerceAtLeast(FPS * 4)
+            val ctaText = "ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।"
+            val ctaFrames = (kotlin.math.ceil(ctaText.length / 10f).toInt().coerceAtLeast(5) * FPS)
+            val totalFrames = sceneFrames.sum() + ctaFrames
             val storyTitle = plan.lineSequence().firstOrNull { it.startsWith("গল্পের বিষয়:") }
                 ?.substringAfter(":")?.trim().orEmpty().ifBlank { "একটি মজার বাংলা কার্টুন গল্প" }
             var frame = 0
@@ -84,6 +86,18 @@ object LocalVideoRenderer {
                     Thread.sleep(1000L / FPS)
                 }
             }
+            repeat(ctaFrames) { localFrame ->
+                val canvas = inputSurface.lockCanvas(null)
+                try {
+                    drawEndCard(canvas, logoBitmap, localFrame)
+                } finally {
+                    inputSurface.unlockCanvasAndPost(canvas)
+                }
+                frame++
+                progress((frame * 85 / totalFrames).coerceIn(1, 85))
+                drain(codec, muxer, false) { index -> if (!muxerStarted) { trackIndex = index; muxer!!.start(); muxerStarted = true } }
+                Thread.sleep(1000L / FPS)
+            }
             codec.signalEndOfInputStream()
             drain(codec, muxer, true) { index -> if (!muxerStarted) { trackIndex = index; muxer!!.start(); muxerStarted = true } }
             progress(100)
@@ -94,6 +108,38 @@ object LocalVideoRenderer {
             try { muxer?.stop() } catch (_: Exception) {}
             muxer?.release()
         }
+    }
+
+    private fun drawEndCard(canvas: Canvas, logoBitmap: Bitmap?, frame: Int) {
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF101A35.toInt() }
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), bg)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263F68.toInt() }
+        canvas.drawCircle(WIDTH / 2f, HEIGHT * 0.34f, minOf(WIDTH, HEIGHT) * 0.27f, glow)
+        val radius = minOf(WIDTH, HEIGHT) * 0.13f
+        val cx = WIDTH / 2f
+        val cy = HEIGHT * 0.34f
+        if (logoBitmap != null && !logoBitmap.isRecycled) {
+            val dst = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            val save = canvas.save()
+            val path = android.graphics.Path().apply { addCircle(cx, cy, radius, android.graphics.Path.Direction.CW) }
+            canvas.clipPath(path)
+            canvas.drawBitmap(logoBitmap, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restoreToCount(save)
+        } else {
+            canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC857.toInt() })
+            val initials = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF101A35.toInt(); textSize = radius * 0.65f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+            canvas.drawText("AS", cx, cy + radius * 0.22f, initials)
+        }
+        canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; style = Paint.Style.STROKE; strokeWidth = 6f })
+        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE; textSize = if (WIDTH > HEIGHT) 44f else 36f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+        val subtitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC857.toInt(); textSize = if (WIDTH > HEIGHT) 38f else 32f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+        canvas.drawText("ASIF AI VIDEO MASTER BD", cx, HEIGHT * 0.62f, title)
+        val pulse = 1f + kotlin.math.sin(frame * 0.12f) * 0.025f
+        canvas.save()
+        canvas.scale(pulse, pulse, cx, HEIGHT * 0.73f)
+        canvas.drawRoundRect(cx - WIDTH * 0.28f, HEIGHT * 0.67f, cx + WIDTH * 0.28f, HEIGHT * 0.79f, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC857.toInt() })
+        canvas.drawText("সাবস্ক্রাইব করুন", cx, HEIGHT * 0.75f, subtitle.apply { color = 0xFF101A35.toInt() })
+        canvas.restore()
     }
 
     // Story environments with full-body characters and optional dialogue captions.
