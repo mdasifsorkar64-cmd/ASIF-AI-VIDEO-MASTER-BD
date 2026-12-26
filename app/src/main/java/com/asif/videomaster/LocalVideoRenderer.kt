@@ -55,12 +55,14 @@ object LocalVideoRenderer {
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
             val totalFrames = scenes.size * SCENE_SECONDS * FPS
+            val storyTitle = plan.lineSequence().firstOrNull { it.startsWith("গল্পের বিষয়:") }
+                ?.substringAfter(":")?.trim().orEmpty().ifBlank { "একটি মজার বাংলা কার্টুন গল্প" }
             var frame = 0
             scenes.forEachIndexed { sceneIndex, scene ->
                 repeat(SCENE_SECONDS * FPS) { localFrame ->
                     val canvas = inputSurface.lockCanvas(null)
                     try {
-                        drawScene(canvas, sceneIndex, scene.first, scene.second, plan, paint, localFrame)
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, storyTitle, paint, localFrame)
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }
@@ -82,7 +84,7 @@ object LocalVideoRenderer {
         }
     }
 
-    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, plan: String, paint: Paint, frame: Int) {
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, storyTitle: String, paint: Paint, frame: Int) {
         val colors = arrayOf(
             intArrayOf(0xFF102A43.toInt(), 0xFF243B55.toInt()),
             intArrayOf(0xFF42275A.toInt(), 0xFF734B6D.toInt()),
@@ -102,6 +104,8 @@ object LocalVideoRenderer {
         paint.color = AndroidColor.WHITE
         paint.textSize = 42f
         canvas.drawText("দৃশ্য ${index + 1} / ৫", WIDTH / 2f, 205f, paint)
+        paint.textSize = 27f
+        drawWrapped(canvas, storyTitle, WIDTH / 2f, 285f, paint, 620f, 38f)
 
         // Friendly original cartoon-style stick characters.
         val bob = (kotlin.math.sin(frame * 0.18) * 18).toFloat()
