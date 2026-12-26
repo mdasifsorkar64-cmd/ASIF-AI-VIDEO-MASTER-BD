@@ -387,8 +387,8 @@ private fun makePlan(prompt: String, style: String, mood: String, length: String
     val sentences = mutableListOf<String>()
     rawParts.forEach { part ->
         var remaining = part
-        while (remaining.length > 105) {
-            val cut = remaining.lastIndexOf(' ', 105).let { if (it < 45) 105 else it }
+        while (remaining.length > 55) {
+            val cut = remaining.lastIndexOf(' ', 55).let { if (it < 25) 55 else it }
             sentences.add(remaining.substring(0, cut).trim())
             remaining = remaining.substring(cut).trim()
         }
