@@ -1,0 +1,176 @@
+package com.asif.videomaster
+
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.view.Surface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color as AndroidColor
+import android.graphics.Typeface
+import java.io.File
+import java.nio.ByteBuffer
+
+/**
+ * Free, fully on-device storyboard-to-video renderer.
+ * It creates a simple animated title/storyboard video; it is not generative AI.
+ */
+object LocalVideoRenderer {
+    private const val WIDTH = 720
+    private const val HEIGHT = 1280
+    private const val FPS = 24
+    private const val SCENE_SECONDS = 4
+    private const val MIME = "video/avc"
+
+    fun render(plan: String, output: File, progress: (Int) -> Unit) {
+        val codec = MediaCodec.createEncoderByType(MIME)
+        var muxer: MediaMuxer? = null
+        var inputSurface: Surface? = null
+        var muxerStarted = false
+        var trackIndex = -1
+        try {
+            val format = MediaFormat.createVideoFormat(MIME, WIDTH, HEIGHT).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, 2_000_000)
+                setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            }
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = codec.createInputSurface()
+            codec.start()
+            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer.setOrientationHint(0)
+
+            val scenes = listOf(
+                "গল্পের শুরু" to "আজকের গল্পে আছে নতুন এক মজার ঘটনা!",
+                "চরিত্র পরিচয়" to "দুই বন্ধু হাজির হয়েছে এক নতুন অভিযানে।",
+                "মূল ঘটনা" to "হঠাৎ করেই ঘটল অপ্রত্যাশিত কাণ্ড!",
+                "মজার মোড়" to "সবাই অবাক—এমনটা কেউ ভাবেনি!",
+                "শেষ কথা" to "ভালো লাগলে লাইক ও সাবস্ক্রাইব করো!"
+            )
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            val totalFrames = scenes.size * SCENE_SECONDS * FPS
+            var frame = 0
+            scenes.forEachIndexed { sceneIndex, scene ->
+                repeat(SCENE_SECONDS * FPS) { localFrame ->
+                    val canvas = inputSurface.lockCanvas(null)
+                    try {
+                        drawScene(canvas, sceneIndex, scene.first, scene.second, plan, paint, localFrame)
+                    } finally {
+                        inputSurface.unlockCanvasAndPost(canvas)
+                    }
+                    frame++
+                    progress((frame * 85 / totalFrames).coerceIn(1, 85))
+                    drain(codec, muxer, false) { index -> if (!muxerStarted) { trackIndex = index; muxer!!.start(); muxerStarted = true } }
+                    Thread.sleep(1000L / FPS)
+                }
+            }
+            codec.signalEndOfInputStream()
+            drain(codec, muxer, true) { index -> if (!muxerStarted) { trackIndex = index; muxer!!.start(); muxerStarted = true } }
+            progress(100)
+        } finally {
+            try { codec.stop() } catch (_: Exception) {}
+            codec.release()
+            inputSurface?.release()
+            try { muxer?.stop() } catch (_: Exception) {}
+            muxer?.release()
+        }
+    }
+
+    private fun drawScene(canvas: Canvas, index: Int, heading: String, line: String, plan: String, paint: Paint, frame: Int) {
+        val colors = arrayOf(
+            intArrayOf(0xFF102A43.toInt(), 0xFF243B55.toInt()),
+            intArrayOf(0xFF42275A.toInt(), 0xFF734B6D.toInt()),
+            intArrayOf(0xFF134E5E.toInt(), 0xFF71B280.toInt()),
+            intArrayOf(0xFF614385.toInt(), 0xFF516395.toInt()),
+            intArrayOf(0xFF232526.toInt(), 0xFF414345.toInt())
+        )
+        val c = colors[index]
+        canvas.drawColor(c[0])
+        val paintBg = Paint(Paint.ANTI_ALIAS_FLAG)
+        paintBg.shader = android.graphics.LinearGradient(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), c[0], c[1], android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), paintBg)
+
+        paint.textSize = 30f
+        paint.color = 0xFFFFD166.toInt()
+        canvas.drawText("ASIF AI VIDEO MASTER BD", WIDTH / 2f, 105f, paint)
+        paint.color = AndroidColor.WHITE
+        paint.textSize = 42f
+        canvas.drawText("দৃশ্য ${index + 1} / ৫", WIDTH / 2f, 205f, paint)
+
+        // Friendly original cartoon-style stick characters.
+        val bob = (kotlin.math.sin(frame * 0.18) * 18).toFloat()
+        drawCharacter(canvas, WIDTH * 0.34f, 500f + bob, 0xFFFFC857.toInt())
+        drawCharacter(canvas, WIDTH * 0.67f, 500f - bob, 0xFF80D8FF.toInt())
+
+        paint.color = AndroidColor.WHITE
+        paint.textSize = 48f
+        canvas.drawText(heading, WIDTH / 2f, 760f, paint)
+        paint.textSize = 32f
+        drawWrapped(canvas, line, 620f, 850f, paint, 590f, 44f)
+        paint.textSize = 23f
+        paint.color = 0xFFE4EAF5.toInt()
+        canvas.drawText("একটি বাংলা কার্টুন গল্প", WIDTH / 2f, 1135f, paint)
+        canvas.drawText("YouTube Shorts · 9:16", WIDTH / 2f, 1190f, paint)
+    }
+
+    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFFFD7B5.toInt()
+        canvas.drawCircle(x, y, 66f, p)
+        p.color = AndroidColor.BLACK
+        canvas.drawCircle(x - 22f, y - 10f, 7f, p)
+        canvas.drawCircle(x + 22f, y - 10f, 7f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 5f
+        canvas.drawArc(x - 23f, y + 2f, x + 23f, y + 38f, 10f, 160f, false, p)
+        p.style = Paint.Style.FILL
+        p.color = shirt
+        canvas.drawRoundRect(x - 62f, y + 72f, x + 62f, y + 220f, 30f, 30f, p)
+    }
+
+    private fun drawWrapped(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, maxWidth: Float, lineHeight: Float) {
+        val words = text.split(" ")
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) > maxWidth && current.isNotEmpty()) {
+                lines.add(current)
+                current = word
+            } else current = candidate
+        }
+        if (current.isNotEmpty()) lines.add(current)
+        lines.take(4).forEachIndexed { i, value -> canvas.drawText(value, x, y + i * lineHeight, paint) }
+    }
+
+    private fun drain(codec: MediaCodec, muxer: MediaMuxer, end: Boolean, onFormat: (Int) -> Unit) {
+        val info = MediaCodec.BufferInfo()
+        var finished = false
+        while (!finished) {
+            val outputIndex = codec.dequeueOutputBuffer(info, if (end) 10_000 else 0)
+            when {
+                outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!end) return
+                    Thread.sleep(5)
+                }
+                outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> onFormat(muxer.addTrack(codec.outputFormat))
+                outputIndex >= 0 -> {
+                    val buffer: ByteBuffer? = codec.getOutputBuffer(outputIndex)
+                    if (buffer != null && info.size > 0) {
+                        buffer.position(info.offset)
+                        buffer.limit(info.offset + info.size)
+                        muxer.writeSampleData(0, buffer, info)
+                    }
+                    finished = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    codec.releaseOutputBuffer(outputIndex, false)
+                }
+            }
+        }
+    }
+}
