@@ -228,8 +228,8 @@ private fun VideoMasterApp(onShare: (String) -> Unit, onSpeak: (String) -> Unit,
         }
         when (tab) {
             "তৈরি" -> {
-                SectionCard("১ · ভিডিওর আইডিয়া", "কী ঘটবে? এক লাইনে লিখলেই হবে।") {
-                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("যেমন: গ্রামের দুই বন্ধুর মজার ঘটনা...") }, label = { Text("তোমার গল্পের বিষয়") })
+                SectionCard("১ · ভিডিওর আইডিয়া", "সম্পূর্ণ গল্প লিখো বা পেস্ট করো। সব বাক্য দৃশ্য অনুযায়ী সাজানো হবে।") {
+                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("শুরু থেকে শেষ পর্যন্ত পুরো গল্প লিখো বা পেস্ট করো...") }, label = { Text("তোমার গল্পের বিষয়") })
                     TextButton(onClick = { prompt = sample }) { Icon(Icons.Default.Lightbulb, null); Spacer(Modifier.width(5.dp)); Text("উদাহরণ ব্যবহার করো") }
                 }
                 SectionCard("২ · ভিডিওর লুক ও অনুভূতি", "পছন্দমতো নির্বাচন করো।") {
@@ -355,52 +355,53 @@ private fun SettingLine(label: String, value: String) {
 }
 
 private fun makePlan(prompt: String, style: String, mood: String, length: String, language: String, voice: String): String {
-    val idea = prompt.ifBlank { "একটি মজার বাংলাদেশি গ্রামের গল্প" }.trim()
-    val isFunny = mood == "মজার"
-    val sceneOne = if (isFunny) "রহিম: এই যে বন্ধুরা! $idea — শেষটা দেখলে হাসি থামাতে পারবে না!" else "রহিম: $idea — আজকের গল্পে আছে একটি চমৎকার শিক্ষা!"
-    val sceneTwo = "করিম: আমি করিম, আর ও আমার বন্ধু রহিম। আজ আমরা একসঙ্গে নতুন কিছু করতে এসেছি!"
-    val sceneThree = if (isFunny) "করিম: আরে! কাজটা করতে গিয়ে আমি তো উল্টো কাণ্ড ঘটিয়ে ফেলেছি!" else "রহিম: ভয় পেয়ো না, আমরা দুজন মিলে সমস্যার সমাধান খুঁজে বের করব।"
-    val sceneFour = if (isFunny) "রহিম: দাঁড়াও করিম! যেটাকে আমরা ভয় পাচ্ছিলাম, সেটা তো অন্য কিছু!" else "করিম: বাহ! ছোট্ট একটা বুদ্ধিতেই কঠিন সমস্যার সহজ সমাধান হয়ে গেল।"
-    val sceneFive = if (isFunny) "করিম: এবার বুঝেছি! তবে আমি কী বুঝেছি, সেটা আবার ভুলে গেছি!" else "রহিম: মনে রেখো, ধৈর্য, বুদ্ধি আর বন্ধুত্ব থাকলে পথ বের হয়।"
+    val story = prompt.trim().ifBlank { "বাংলাদেশের এক গ্রামে দুই বন্ধুর একটি মজার ঘটনা ঘটল। তারা প্রথমে ভুল বুঝলেও শেষে একসঙ্গে সমস্যার সমাধান করল।" }
+    val rawParts = story.split(Regex("(?<=[।!?])\\\\s+|\\\\n+"))
+        .map { it.trim() }.filter { it.isNotBlank() }
+    val sentences = mutableListOf<String>()
+    rawParts.forEach { part ->
+        var remaining = part
+        while (remaining.length > 105) {
+            val cut = remaining.lastIndexOf(' ', 105).let { if (it < 45) 105 else it }
+            sentences.add(remaining.substring(0, cut).trim())
+            remaining = remaining.substring(cut).trim()
+        }
+        if (remaining.isNotBlank()) sentences.add(remaining)
+    }
+    val speakers = listOf("রহিম", "করিম")
+    val headings = listOf("গল্পের শুরু", "ঘটনার অগ্রগতি", "নতুন দৃশ্য", "গল্পের মোড়", "সমাধান")
+    val sceneBlocks = sentences.mapIndexed { index, sentence ->
+        val speaker = speakers[index % speakers.size]
+        "দৃশ্য ${index + 1} — ${headings[index % headings.size]}\\n$speaker: $sentence"
+    }
+    val sceneText = sceneBlocks.joinToString("\\n\\n")
+    val voiceText = sentences.mapIndexed { index, sentence -> "${speakers[index % speakers.size]}: $sentence" }.joinToString("\\n")
     return """ASIF AI VIDEO MASTER BD · VIDEO PLAN
 
-গল্পের বিষয়: $idea
+গল্পের বিষয়: ${story.take(90)}
+সম্পূর্ণ গল্প: $story
 স্টাইল: $style
 মুড: $mood
-দৈর্ঘ্য: $length
+দৈর্ঘ্য: গল্প অনুযায়ী · নির্দিষ্ট সময়সীমা নেই
 ভাষা: $language
 ভয়েস: $voice
 ফরম্যাট: Vertical 9:16 · YouTube Shorts
 
-দৃশ্য ১ — আকর্ষণীয় শুরু
-$sceneOne
-
-দৃশ্য ২ — চরিত্র পরিচয়
-$sceneTwo
-
-দৃশ্য ৩ — মূল ঘটনা
-$sceneThree
-
-দৃশ্য ৪ — মজার মোড়
-$sceneFour
-
-দৃশ্য ৫ — শেষ ও CTA
-$sceneFive
+$sceneText
 
 ভিডিওর ভয়েস স্ক্রিপ্ট:
-$sceneOne
-$sceneTwo
-$sceneThree
-$sceneFour
-$sceneFive
+$voiceText
+
+শেষের চ্যানেল বার্তা:
+ভিডিওটি ভালো লাগলে ASIF AI VIDEO MASTER BD চ্যানেলটি সাবস্ক্রাইব করুন। নতুন মজার কার্টুন পেতে সঙ্গে থাকুন।
 
 মান যাচাই:
-✓ পাঁচটি ধারাবাহিক দৃশ্য
-✓ একই দুই কার্টুন চরিত্র ও পোশাক
-✓ বাংলা ভয়েস সংলাপ
+✓ দেওয়া গল্পের সব বাক্য দৃশ্য অনুযায়ী সাজানো
+✓ দৃশ্যের সংখ্যা গল্পের দৈর্ঘ্য অনুযায়ী
+✓ সংলাপের সাবটাইটেলে বক্তার নাম দেখানো হবে না
 ✓ Shorts-এর 9:16 অনুপাত
 ✓ প্রকাশের আগে Preview
 
-নোট: এই ফ্রি সংস্করণ ফোনে স্টোরিবোর্ড-ভিত্তিক অ্যানিমেটেড MP4 তৈরি করে। এটি এখনো জেনারেটিভ AI দিয়ে নতুন ছবি/ভিডিও আঁকে না।
+নোট: এই ফ্রি সংস্করণে ফোনের TTS ও অন-ডিভাইস 2D অ্যানিমেশন ব্যবহার হয়। এটি এখনো ক্লাউড জেনারেটিভ AI বা 3D ভিডিও নয়।
 """.trimIndent()
 }
