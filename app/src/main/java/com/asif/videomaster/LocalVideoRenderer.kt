@@ -116,8 +116,18 @@ object LocalVideoRenderer {
 
         // Friendly original cartoon-style stick characters.
         val bob = (kotlin.math.sin(frame * 0.18) * 18).toFloat()
-        drawCharacter(canvas, WIDTH * 0.34f, 500f + bob, 0xFFFFC857.toInt())
-        drawCharacter(canvas, WIDTH * 0.67f, 500f - bob, 0xFF80D8FF.toInt())
+        drawCharacter(canvas, WIDTH * 0.34f, 500f + bob, 0xFFFFC857.toInt(), frame, index % 2 == 0)
+        drawCharacter(canvas, WIDTH * 0.67f, 500f - bob, 0xFF80D8FF.toInt(), frame + 12, index % 2 != 0)
+
+        // Animated speech-caption panel, kept inside the Shorts safe area.
+        val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99081020.toInt() }
+        canvas.drawRoundRect(48f, 900f, WIDTH - 48f, 1080f, 28f, 28f, panel)
+        paint.color = 0xFFFFD166.toInt()
+        paint.textSize = 24f
+        canvas.drawText("গল্পের সংলাপ", WIDTH / 2f, 940f, paint)
+        paint.color = AndroidColor.WHITE
+        paint.textSize = 30f
+        drawWrapped(canvas, line, WIDTH / 2f, 990f, paint, 570f, 38f)
 
         paint.color = AndroidColor.WHITE
         paint.textSize = 48f
@@ -130,19 +140,59 @@ object LocalVideoRenderer {
         canvas.drawText("YouTube Shorts · 9:16", WIDTH / 2f, 1190f, paint)
     }
 
-    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int) {
+    private fun drawCharacter(canvas: Canvas, x: Float, y: Float, shirt: Int, frame: Int, wave: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val blink = frame % 83 in 0..4
+        // Head and hair
         p.color = 0xFFFFD7B5.toInt()
         canvas.drawCircle(x, y, 66f, p)
+        p.color = 0xFF30251F.toInt()
+        canvas.drawArc(x - 67f, y - 68f, x + 67f, y + 28f, 180f, 180f, true, p)
+        // Eyes blink periodically
         p.color = AndroidColor.BLACK
-        canvas.drawCircle(x - 22f, y - 10f, 7f, p)
-        canvas.drawCircle(x + 22f, y - 10f, 7f, p)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 5f
-        canvas.drawArc(x - 23f, y + 2f, x + 23f, y + 38f, 10f, 160f, false, p)
-        p.style = Paint.Style.FILL
+        if (blink) {
+            p.strokeWidth = 5f
+            p.style = Paint.Style.STROKE
+            canvas.drawLine(x - 31f, y - 10f, x - 14f, y - 10f, p)
+            canvas.drawLine(x + 14f, y - 10f, x + 31f, y - 10f, p)
+            p.style = Paint.Style.FILL
+        } else {
+            canvas.drawCircle(x - 22f, y - 10f, 7f, p)
+            canvas.drawCircle(x + 22f, y - 10f, 7f, p)
+        }
+        // Talking mouth changes shape on alternate frames
+        p.color = 0xFF8D3434.toInt()
+        if (frame % 12 < 6) canvas.drawOval(x - 10f, y + 17f, x + 10f, y + 37f, p)
+        else {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 5f
+            canvas.drawArc(x - 22f, y + 8f, x + 22f, y + 42f, 10f, 160f, false, p)
+            p.style = Paint.Style.FILL
+        }
+        // Shirt and neck
+        p.color = 0xFFFFD7B5.toInt()
+        canvas.drawRect(x - 15f, y + 55f, x + 15f, y + 95f, p)
         p.color = shirt
-        canvas.drawRoundRect(x - 62f, y + 72f, x + 62f, y + 220f, 30f, 30f, p)
+        canvas.drawRoundRect(x - 62f, y + 78f, x + 62f, y + 225f, 28f, 28f, p)
+        // Arms, one waves during selected scenes
+        p.color = 0xFFFFD7B5.toInt()
+        p.strokeWidth = 18f
+        p.strokeCap = Paint.Cap.ROUND
+        if (wave) {
+            val swing = kotlin.math.sin(frame * 0.22).toFloat() * 18f
+            canvas.drawLine(x - 48f, y + 105f, x - 100f, y + 48f + swing, p)
+            canvas.drawLine(x + 48f, y + 105f, x + 100f, y + 180f, p)
+        } else {
+            canvas.drawLine(x - 48f, y + 105f, x - 92f, y + 178f, p)
+            canvas.drawLine(x + 48f, y + 105f, x + 92f, y + 178f, p)
+        }
+        // Legs and shoes
+        p.color = 0xFF26364A.toInt()
+        canvas.drawRoundRect(x - 43f, y + 210f, x - 8f, y + 285f, 12f, 12f, p)
+        canvas.drawRoundRect(x + 8f, y + 210f, x + 43f, y + 285f, 12f, 12f, p)
+        p.color = 0xFF202020.toInt()
+        canvas.drawRoundRect(x - 55f, y + 270f, x - 3f, y + 292f, 10f, 10f, p)
+        canvas.drawRoundRect(x + 3f, y + 270f, x + 55f, y + 292f, 10f, 10f, p)
     }
 
     private fun drawWrapped(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, maxWidth: Float, lineHeight: Float) {
