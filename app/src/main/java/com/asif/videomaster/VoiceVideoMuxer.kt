@@ -128,6 +128,37 @@ object VoiceVideoMuxer {
         return if (bytesPerSecond <= 0L) 0L else info.pcmSize.toLong() * 1000L / bytesPerSecond
     }
 
+    /** RMS speech envelope sampled once per video frame for mouth-motion timing. */
+    fun wavAmplitudeEnvelope(file: File, fps: Int = 24): List<Float> {
+        val info = readWav(file)
+        val bytesPerFrame = info.channels * 2
+        val framesPerBucket = (info.sampleRate / fps).coerceAtLeast(1)
+        val totalFrames = info.pcmSize / bytesPerFrame
+        val levels = ArrayList<Float>((totalFrames / framesPerBucket) + 1)
+        RandomAccessFile(file, "r").use { raf ->
+            raf.seek(info.pcmOffset)
+            var framesLeft = totalFrames
+            while (framesLeft > 0) {
+                val frames = minOf(framesPerBucket, framesLeft)
+                val bytes = ByteArray(frames * bytesPerFrame)
+                raf.readFully(bytes)
+                var sumSquares = 0.0
+                var samples = 0
+                var at = 0
+                while (at < bytes.size) {
+                    val sample = ((bytes[at + 1].toInt() shl 8) or (bytes[at].toInt() and 255)).toShort().toInt()
+                    sumSquares += sample.toDouble() * sample.toDouble()
+                    samples++
+                    at += 2
+                }
+                val rms = if (samples == 0) 0.0 else kotlin.math.sqrt(sumSquares / samples) / 32768.0
+                levels.add(rms.toFloat().coerceIn(0f, 1f))
+                framesLeft -= frames
+            }
+        }
+        return levels
+    }
+
     private data class Wav(val pcmOffset: Long, val pcmSize: Int, val sampleRate: Int, val channels: Int, val bits: Int)
 
     private fun readWav(file: File): Wav {
